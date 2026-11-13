@@ -19,6 +19,9 @@ doctype_js = {
 # Doc-Events: Briefkopf/Logo aus dem Versandabsender (Marke) übernehmen
 # ---------------------------------------------------------------------------
 _set_letter_head = "versand_integration.setup.letter_head.set_letter_head_from_absender"
+# Marke für Rechnungs-/Auftragslayout und E-Mails der Shopware-App (ecommerce_integrations)
+ecommerce_branding_name = ["versand_integration.setup.letter_head.branding_name"]
+
 doc_events = {
 	"Sales Order": {"validate": _set_letter_head},
 	"Delivery Note": {"validate": _set_letter_head},
