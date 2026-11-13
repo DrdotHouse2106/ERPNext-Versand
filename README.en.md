@@ -258,7 +258,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) (German).
 
 ```bash
 cd ~/frappe-bench
-bench get-app versand_integration https://github.com/DrdotHouse2106/ERPNext_Versand_Integration.git
+bench get-app versand_integration https://github.com/DrdotHouse2106/ERPNext-Versand.git
 bench --site <site> install-app versand_integration
 bench --site <site> migrate
 bench build --app versand_integration
