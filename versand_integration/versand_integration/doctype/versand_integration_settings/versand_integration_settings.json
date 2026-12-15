@@ -12,7 +12,13 @@
   "column_break_tracking",
   "tracking_notify_problems",
   "tracking_notify_role",
-  "tracking_notify_email"
+  "tracking_notify_email",
+  "section_strecke",
+  "strecke_email",
+  "strecke_versandabsender",
+  "column_break_strecke",
+  "strecke_carrier",
+  "strecke_print_format"
  ],
  "fields": [
   {"fieldname": "section_tracking", "fieldtype": "Section Break", "label": "Sendungsverfolgung"},
@@ -22,7 +28,13 @@
   {"fieldname": "column_break_tracking", "fieldtype": "Column Break"},
   {"fieldname": "tracking_notify_problems", "fieldtype": "Check", "label": "Bei Zustellproblem / Retoure benachrichtigen", "default": 1},
   {"fieldname": "tracking_notify_role", "fieldtype": "Link", "label": "Benachrichtigen: Rolle", "options": "Role", "default": "Stock Manager", "description": "Alle Benutzer mit dieser Rolle erhalten eine Desk-Benachrichtigung."},
-  {"fieldname": "tracking_notify_email", "fieldtype": "Check", "label": "Zusätzlich per E-Mail", "default": 0}
+  {"fieldname": "tracking_notify_email", "fieldtype": "Check", "label": "Zusätzlich per E-Mail", "default": 0},
+  {"fieldname": "section_strecke", "fieldtype": "Section Break", "label": "Streckengeschäft (Lieferant verschickt)", "description": "Button »An Lieferant zum Versand senden« am Lieferschein: E-Mail mit Lieferschein an den Lieferanten, auf Wunsch mit eigenem Versandetikett (z. B. Ausland, eigener Tarif)."},
+  {"fieldname": "strecke_email", "fieldtype": "Data", "options": "Email", "label": "E-Mail des Lieferanten", "description": "Leer = Button wird nicht angezeigt."},
+  {"fieldname": "strecke_versandabsender", "fieldtype": "Link", "options": "Versandabsender", "label": "Absender auf dem eigenen Etikett"},
+  {"fieldname": "column_break_strecke", "fieldtype": "Column Break"},
+  {"fieldname": "strecke_carrier", "fieldtype": "Select", "options": "DPD\nDHL", "default": "DPD", "label": "Carrier für das eigene Etikett"},
+  {"fieldname": "strecke_print_format", "fieldtype": "Link", "options": "Print Format", "label": "Druckformat Lieferschein", "description": "Leer = Standard-Druckformat des Lieferscheins."}
  ],
  "issingle": 1,
  "links": [],

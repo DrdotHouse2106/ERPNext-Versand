@@ -135,3 +135,59 @@ def create_week_shipments(source: str, create_label: int = 1, count: int = 5):
 		results.append(entry)
 
 	return results
+
+
+@frappe.whitelist()
+def send_to_dropship_supplier(delivery_note: str, own_label: int = 0, note: str | None = None):
+	"""Streckengeschäft: Lieferschein per E-Mail an den Lieferanten, der verschickt.
+
+	Mit ``own_label`` wird vorher ein eigenes Etikett (Carrier und Absender aus den
+	Versand Integration Settings) erstellt und mitgeschickt – z. B. fürs Ausland,
+	wo der eigene Tarif günstiger ist als der des Lieferanten.
+	"""
+	settings = frappe.get_single("Versand Integration Settings")
+	if not settings.strecke_email:
+		frappe.throw(_("In den Versand Integration Settings ist keine E-Mail für das Streckengeschäft hinterlegt."))
+	dn = frappe.get_doc("Delivery Note", delivery_note)
+	dn.check_permission("email")
+
+	attachments = [
+		frappe.attach_print(
+			"Delivery Note", dn.name, file_name=f"Lieferschein {dn.name}", print_format=settings.strecke_print_format
+		)
+	]
+	label_info = ""
+	if cint(own_label):
+		res = create_shipment_from_delivery_note(
+			dn.name, 1, settings.strecke_carrier or "DPD", settings.strecke_versandabsender
+		)
+		if not res.get("label_file"):
+			frappe.throw(_("Etikett konnte nicht erstellt werden, siehe Versandsendung {0}.").format(res["name"]))
+		label = frappe.get_doc("File", {"file_url": res["label_file"]})
+		attachments.append({"fname": f"Versandetikett {dn.name}.pdf", "fcontent": label.get_content()})
+		label_info = _("Bitte mit dem beigefügten Versandetikett verschicken (Sendungsnummer {0}).").format(
+			res.get("shipment_number") or ""
+		)
+
+	body = "<p>{}</p>".format(_("Hallo,<br><br>bitte die Ware laut beigefügtem Lieferschein {0} verschicken.").format(dn.name))
+	if label_info:
+		body += f"<p><b>{frappe.utils.escape_html(label_info)}</b></p>"
+	if note:
+		body += "<p>{}</p>".format(frappe.utils.escape_html(note).replace("\n", "<br>"))
+	body += "<p>{}</p>".format(_("Vielen Dank!"))
+
+	frappe.sendmail(
+		recipients=[settings.strecke_email],
+		subject=_("Bitte verschicken: Lieferschein {0}").format(dn.name),
+		message=body,
+		attachments=attachments,
+		reference_doctype="Delivery Note",
+		reference_name=dn.name,
+	)
+	dn.add_comment(
+		"Info",
+		_("An Lieferant zum Versand gesendet ({0}){1}.").format(
+			settings.strecke_email, _(", mit eigenem Etikett") if label_info else ""
+		),
+	)
+	return {"own_label": bool(label_info)}

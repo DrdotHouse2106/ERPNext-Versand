@@ -233,6 +233,14 @@ verknüpfen. Kein Company-Wechsel nötig.
 
 ---
 
+## Streckengeschäft (Lieferant verschickt)
+
+Für Ware, die ein Lieferant direkt an den Kunden schickt. Einstellungen unter **Versand Integration Settings → Streckengeschäft**: E-Mail des Lieferanten, Absender und Carrier für das eigene Etikett, Druckformat des Lieferscheins.
+
+Am gebuchten Lieferschein: **Versand → An Lieferant zum Versand senden**. Die E-Mail an den Lieferanten enthält den Lieferschein als PDF. Mit dem Häkchen **Eigenes Versandetikett** wird vorher eine Versandsendung mit dem eingestellten Carrier und Absender erstellt und das Etikett mitgeschickt. Bei Lieferung ins Ausland ist das Häkchen vorbelegt, weil der eigene Tarif dort meist günstiger ist. Der Versand wird als Kommentar am Lieferschein vermerkt.
+
+Hat der Kunde der Weitergabe von E-Mail und Telefon widersprochen (`ecommerce_carrier_data_optout` am Lieferschein, gesetzt von ecommerce_integrations), lässt die Versandsendung beides weg.
+
 ## Installation
 
 ### Frappe Cloud (Private App)

@@ -33,8 +33,55 @@ frappe.ui.form.on("Delivery Note", {
 				__("Versand")
 			);
 		}
+		add_dropship_button(frm);
 	},
 });
+
+function add_dropship_button(frm) {
+	frappe.db.get_single_value("Versand Integration Settings", "strecke_email").then((email) => {
+		if (!email) return;
+		frm.add_custom_button(__("An Lieferant zum Versand senden"), () => send_to_supplier(frm, email), __("Versand"));
+	});
+}
+
+async function send_to_supplier(frm, email) {
+	const addr = frm.doc.shipping_address_name || frm.doc.customer_address;
+	const country = addr ? (await frappe.db.get_value("Address", addr, "country")).message?.country : null;
+	const d = new frappe.ui.Dialog({
+		title: __("An Lieferant zum Versand senden"),
+		fields: [
+			{
+				fieldname: "info",
+				fieldtype: "HTML",
+				options: `<p>${__("E-Mail mit Lieferschein an {0}.", [frappe.utils.escape_html(email)])}</p>`,
+			},
+			{
+				fieldname: "own_label",
+				fieldtype: "Check",
+				label: __("Eigenes Versandetikett erstellen und mitschicken"),
+				default: country && country !== "Germany" ? 1 : 0,
+				description: __("Vorbelegt bei Lieferung ins Ausland (Lieferland: {0}).", [frappe.utils.escape_html(country || "?")]),
+			},
+			{ fieldname: "note", fieldtype: "Small Text", label: __("Zusätzlicher Hinweis an den Lieferanten") },
+		],
+		primary_action_label: __("Senden"),
+		primary_action(values) {
+			d.hide();
+			frappe.call({
+				method: "versand_integration.api.send_to_dropship_supplier",
+				args: { delivery_note: frm.doc.name, own_label: values.own_label, note: values.note || null },
+				freeze: true,
+				freeze_message: __("Wird gesendet …"),
+				callback: (r) => {
+					if (r.exc) return;
+					frappe.show_alert({ message: __("An Lieferant gesendet"), indicator: "green" });
+					frm.reload_doc();
+				},
+			});
+		},
+	});
+	d.show();
+}
 
 function choose_carrier_and_create(frm) {
 	const d = new frappe.ui.Dialog({
