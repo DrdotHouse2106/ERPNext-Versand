@@ -59,6 +59,8 @@ class Versandsendung(Document):
 	def validate(self):
 		self._protect_carrier_fields()
 		self._sync_from_delivery_note()
+		if self.carrier_data_optout:
+			self.receiver_email = self.receiver_phone = None
 		self._split_street()
 		self._ensure_weight()
 		if not self.status:
@@ -139,6 +141,8 @@ class Versandsendung(Document):
 
 		if not self.receiver_name:
 			self.receiver_name = dn.customer_name
+		if dn.get("ecommerce_carrier_data_optout"):
+			self.carrier_data_optout = 1
 
 		address_name = dn.shipping_address_name or dn.customer_address
 		if address_name and not (self.receiver_street or self.receiver_postal_code):

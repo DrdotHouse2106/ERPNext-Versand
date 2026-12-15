@@ -49,6 +49,7 @@
   "receiver_country",
   "receiver_email",
   "receiver_phone",
+  "carrier_data_optout",
   "section_sendung",
   "total_weight",
   "length_cm",
@@ -124,6 +125,7 @@
   {"fieldname": "receiver_country", "fieldtype": "Data", "label": "Land", "default": "DE"},
   {"fieldname": "receiver_email", "fieldtype": "Data", "label": "E-Mail", "options": "Email"},
   {"fieldname": "receiver_phone", "fieldtype": "Data", "label": "Telefon"},
+  {"fieldname": "carrier_data_optout", "fieldtype": "Check", "label": "E-Mail/Telefon nicht an Versanddienstleister", "default": "0", "description": "Kunde hat der Weitergabe widersprochen (kommt vom Lieferschein). E-Mail und Telefon werden nicht übermittelt."},
 
   {"fieldname": "section_sendung", "fieldtype": "Section Break", "label": "Sendungsdaten"},
   {"fieldname": "total_weight", "fieldtype": "Float", "label": "Gesamtgewicht (kg)", "description": "Wird bei Paketliste ignoriert."},
