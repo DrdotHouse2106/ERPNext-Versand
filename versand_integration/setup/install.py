@@ -114,11 +114,23 @@ SINGLETONS = (
 def after_install():
 	create_custom_fields(CUSTOM_FIELDS, ignore_validate=True)
 	_ensure_singletons()
+	_allow_tracking_after_submit()
 
 
 def after_migrate():
 	create_custom_fields(CUSTOM_FIELDS, ignore_validate=True)
 	_ensure_singletons()
+	_allow_tracking_after_submit()
+
+
+def _allow_tracking_after_submit():
+	"""Die Sendungsnummer kommt oft erst nach dem Buchen (Lieferant, Kurier): „Transportbeleg-Nr.“
+	am gebuchten Lieferschein änderbar machen. Das Speichern löst die zurückgehaltene Versandmail aus."""
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	make_property_setter(
+		"Delivery Note", "lr_no", "allow_on_submit", 1, "Check", validate_fields_for_doctype=False
+	)
 
 
 def before_uninstall():
