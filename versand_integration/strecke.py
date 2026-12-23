@@ -4,6 +4,10 @@ Der Link steht in der Mail an den Lieferanten (``send_to_dropship_supplier``),
 gilt ``LINK_DAYS`` Tage und nimmt genau eine Eintragung an. Gespeichert wird
 die Nummer am Lieferschein (``lr_no``, bei DPD zusätzlich der Tracking-Link);
 danach gibt ecommerce_integrations die zurückgehaltene Versandmail frei.
+
+Fehlt die Nummer nach ``REMIND_AFTER_WORKDAYS`` vollen Werktagen, meldet
+``remind_missing_tracking`` das einmal (werktags 8 Uhr) an dieselben Empfänger
+wie Zustellprobleme (Rolle ``tracking_notify_role``, optional per E-Mail).
 """
 
 from __future__ import annotations
@@ -12,12 +16,13 @@ import hashlib
 import hmac
 import re
 import time
+from datetime import date, timedelta
 from urllib.parse import quote, urlencode
 
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import get_url
+from frappe.utils import add_days, cint, escape_html, get_url, get_url_to_form, getdate, nowdate
 from frappe.utils.password import get_encryption_key
 
 LINK_DAYS = 30
@@ -26,6 +31,9 @@ CARRIERS = {
 	"Kurier": None,
 }
 NUMBER_RE = re.compile(r"^[A-Za-z0-9 ./-]{3,40}$")
+REMIND_AFTER_WORKDAYS = 2
+SENT_MARKER = "An Lieferant zum Versand gesendet"
+REMINDED_MARKER = "Hinweis: Lieferant hat noch keine Sendungsnummer eingetragen."
 
 
 def make_link(delivery_note: str) -> str:
@@ -103,3 +111,117 @@ def submit_tracking(dn: str, exp: str, sig: str, carrier: str, number: str):
 def _signature(delivery_note: str, expires: int) -> str:
 	key = get_encryption_key().encode()
 	return hmac.new(key, f"strecke|{delivery_note}|{expires}".encode(), hashlib.sha256).hexdigest()[:40]
+
+
+def full_workdays_between(start: date, end: date, holidays: set) -> int:
+	"""Volle Werktage (Mo–Fr, ohne Feiertage) nach ``start`` und vor ``end``."""
+	days, day = 0, start + timedelta(days=1)
+	while day < end:
+		if day.weekday() < 5 and day not in holidays:
+			days += 1
+		day += timedelta(days=1)
+	return days
+
+
+def remind_missing_tracking():
+	"""Werktags 8 Uhr: Strecken-Lieferscheine ohne Sendungsnummer nach 2 vollen Werktagen melden."""
+	settings = frappe.get_single("Versand Integration Settings")
+	today = getdate(nowdate())
+	# frappe.sendmail legt keine Communication an; Merkmal ist der Info-Kommentar
+	# aus api.send_to_dropship_supplier.
+	sent = frappe.get_all(
+		"Comment",
+		filters={
+			"reference_doctype": "Delivery Note",
+			"comment_type": "Info",
+			"content": ["like", f"{SENT_MARKER}%"],
+			"creation": [">=", add_days(today, -LINK_DAYS)],
+		},
+		fields=["reference_name", "creation"],
+		order_by="creation asc",
+	)
+	holidays = _holidays()
+	due = {}
+	for c in sent:
+		if full_workdays_between(getdate(c.creation), today, holidays) >= REMIND_AFTER_WORKDAYS:
+			due.setdefault(c.reference_name, getdate(c.creation))
+	if not due:
+		return
+	open_notes = frappe.get_all(
+		"Delivery Note",
+		filters={"name": ["in", list(due)], "docstatus": 1},
+		fields=["name", "customer_name", "lr_no", "vi_sendungsnummer"],
+	)
+	open_notes = [d for d in open_notes if not (d.lr_no or d.vi_sendungsnummer)]
+	if not open_notes:
+		return
+	reminded = set(
+		frappe.get_all(
+			"Comment",
+			filters={
+				"reference_doctype": "Delivery Note",
+				"reference_name": ["in", [d.name for d in open_notes]],
+				"content": REMINDED_MARKER,
+			},
+			pluck="reference_name",
+		)
+	)
+	open_notes = [d for d in open_notes if d.name not in reminded]
+	if not open_notes:
+		return
+
+	users = _notify_users(settings)
+	lines = []
+	for d in open_notes:
+		lines.append(
+			_("{0} ({1}), an Lieferant gesendet am {2}").format(
+				d.name, escape_html(d.customer_name or ""), frappe.utils.formatdate(due[d.name])
+			)
+		)
+		subject = _("Strecke: keine Sendungsnummer für {0}").format(d.name)
+		for user in users:
+			frappe.get_doc(
+				{
+					"doctype": "Notification Log",
+					"subject": subject,
+					"email_content": lines[-1],
+					"for_user": user.name,
+					"type": "Alert",
+					"document_type": "Delivery Note",
+					"document_name": d.name,
+				}
+			).insert(ignore_permissions=True)
+		frappe.get_doc("Delivery Note", d.name).add_comment("Info", REMINDED_MARKER)
+
+	if users and cint(settings.tracking_notify_email):
+		items = "".join(
+			f'<li><a href="{get_url_to_form("Delivery Note", d.name)}">{line}</a></li>'
+			for d, line in zip(open_notes, lines)
+		)
+		frappe.sendmail(
+			recipients=[u.email or u.name for u in users],
+			subject=_("Streckengeschäft: {0} Lieferschein(e) ohne Sendungsnummer").format(len(open_notes)),
+			message="<p>{}</p><ul>{}</ul>".format(
+				_("Der Lieferant hat nach {0} Werktagen noch keine Sendungsnummer eingetragen:").format(
+					REMIND_AFTER_WORKDAYS
+				),
+				items,
+			),
+		)
+
+
+def _notify_users(settings):
+	role = settings.tracking_notify_role or "Stock Manager"
+	holders = frappe.get_all("Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent")
+	if not holders:
+		return []
+	return frappe.get_all("User", filters={"name": ["in", holders], "enabled": 1}, fields=["name", "email"])
+
+
+def _holidays() -> set:
+	"""Feiertage aus der Feiertagsliste der Standardfirma; ohne Liste nur Wochenenden."""
+	company = frappe.db.get_single_value("Global Defaults", "default_company")
+	holiday_list = company and frappe.db.get_value("Company", company, "default_holiday_list")
+	if not holiday_list:
+		return set()
+	return {getdate(d) for d in frappe.get_all("Holiday", filters={"parent": holiday_list}, pluck="holiday_date")}
