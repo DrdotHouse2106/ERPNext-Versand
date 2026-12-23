@@ -1,0 +1,105 @@
+"""Streckengeschäft: Der Lieferant trägt die Sendungsnummer über einen Link ein.
+
+Der Link steht in der Mail an den Lieferanten (``send_to_dropship_supplier``),
+gilt ``LINK_DAYS`` Tage und nimmt genau eine Eintragung an. Gespeichert wird
+die Nummer am Lieferschein (``lr_no``, bei DPD zusätzlich der Tracking-Link);
+danach gibt ecommerce_integrations die zurückgehaltene Versandmail frei.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import re
+import time
+from urllib.parse import quote, urlencode
+
+import frappe
+from frappe import _
+from frappe.rate_limiter import rate_limit
+from frappe.utils import get_url
+from frappe.utils.password import get_encryption_key
+
+LINK_DAYS = 30
+CARRIERS = {
+	"DPD": "https://tracking.dpd.de/status/de_DE/parcel/{number}",
+	"Kurier": None,
+}
+NUMBER_RE = re.compile(r"^[A-Za-z0-9 ./-]{3,40}$")
+
+
+def make_link(delivery_note: str) -> str:
+	expires = int(time.time()) + LINK_DAYS * 86400
+	query = urlencode({"dn": delivery_note, "exp": expires, "sig": _signature(delivery_note, expires)})
+	return get_url(f"/sendungsnummer?{query}")
+
+
+def check_link(delivery_note: str, expires, signature: str) -> str | None:
+	"""Fehlertext oder None, wenn der Link gültig ist."""
+	try:
+		expires = int(expires)
+	except (TypeError, ValueError):
+		return _("Der Link ist ungültig.")
+	if not delivery_note or not hmac.compare_digest(_signature(delivery_note, expires), signature or ""):
+		return _("Der Link ist ungültig.")
+	if expires < time.time():
+		return _("Der Link ist abgelaufen. Bitte die Sendungsnummer per E-Mail schicken.")
+	if frappe.db.get_value("Delivery Note", delivery_note, "docstatus") != 1:
+		return _("Der Lieferschein ist nicht mehr gültig.")
+	if frappe.db.get_value("Delivery Note", delivery_note, "lr_no"):
+		return _("Die Sendungsnummer ist bereits eingetragen. Vielen Dank!")
+	return None
+
+
+def get_summary(delivery_note: str) -> dict:
+	"""Was der Lieferant zur Zuordnung sieht: Lieferschein, Bestellung, Artikel, Empfänger (Name, Ort)."""
+	dn = frappe.get_doc("Delivery Note", delivery_note)
+	city = ""
+	if dn.shipping_address_name:
+		city = " ".join(
+			filter(None, frappe.db.get_value("Address", dn.shipping_address_name, ["pincode", "city"]) or [])
+		)
+	return {
+		"delivery_note": dn.name,
+		"order": dn.get("po_no") or next((i.against_sales_order for i in dn.items if i.against_sales_order), ""),
+		"date": frappe.utils.formatdate(dn.posting_date),
+		"recipient": dn.customer_name,
+		"city": city,
+		"items": [{"code": i.item_code, "name": i.item_name, "qty": f"{i.qty:g}", "uom": i.uom} for i in dn.items],
+		"carriers": list(CARRIERS),
+	}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=3600)
+def submit_tracking(dn: str, exp: str, sig: str, carrier: str, number: str):
+	error = check_link(dn, exp, sig)
+	if error:
+		frappe.throw(error)
+	if carrier not in CARRIERS:
+		frappe.throw(_("Bitte den Versanddienst auswählen."))
+	number = (number or "").strip()
+	if not NUMBER_RE.match(number):
+		frappe.throw(_("Bitte eine gültige Sendungsnummer eingeben (3–40 Zeichen, Buchstaben und Ziffern)."))
+
+	template = CARRIERS[carrier]
+	values = {"lr_no": number if carrier == "DPD" else f"{carrier} {number}"}
+	if template and frappe.get_meta("Delivery Note").has_field("vi_tracking_url"):
+		values["vi_tracking_url"] = template.format(number=quote(number.replace(" ", "")))
+	frappe.db.set_value("Delivery Note", dn, values, update_modified=False)
+	frappe.get_doc("Delivery Note", dn).add_comment(
+		"Info", _("Sendungsnummer vom Lieferanten eingetragen: {0} {1}").format(carrier, number)
+	)
+	if "ecommerce_integrations" in frappe.get_installed_apps():
+		frappe.enqueue(
+			"ecommerce_integrations.ecommerce_integrations.shipping_mail.release",
+			delivery_note=dn,
+			queue="short",
+			enqueue_after_commit=True,
+		)
+	return {"ok": True}
+
+
+def _signature(delivery_note: str, expires: int) -> str:
+	key = get_encryption_key().encode()
+	return hmac.new(key, f"strecke|{delivery_note}|{expires}".encode(), hashlib.sha256).hexdigest()[:40]

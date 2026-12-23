@@ -172,6 +172,15 @@ def send_to_dropship_supplier(delivery_note: str, own_label: int = 0, note: str 
 	body = "<p>{}</p>".format(_("Hallo,<br><br>bitte die Ware laut beigefügtem Lieferschein {0} verschicken.").format(dn.name))
 	if label_info:
 		body += f"<p><b>{frappe.utils.escape_html(label_info)}</b></p>"
+	else:
+		from versand_integration.strecke import LINK_DAYS, make_link
+
+		link = make_link(dn.name)
+		body += "<p>{}<br><a href=\"{}\">{}</a></p>".format(
+			_("Bitte nach dem Versand die Sendungsnummer über diesen Link eintragen (gültig {0} Tage):").format(LINK_DAYS),
+			link,
+			_("Sendungsnummer eintragen"),
+		)
 	if note:
 		body += "<p>{}</p>".format(frappe.utils.escape_html(note).replace("\n", "<br>"))
 	body += "<p>{}</p>".format(_("Vielen Dank!"))
