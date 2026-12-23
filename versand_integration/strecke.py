@@ -196,7 +196,7 @@ def remind_missing_tracking():
 	if users and cint(settings.tracking_notify_email):
 		items = "".join(
 			f'<li><a href="{get_url_to_form("Delivery Note", d.name)}">{line}</a></li>'
-			for d, line in zip(open_notes, lines)
+			for d, line in zip(open_notes, lines, strict=True)
 		)
 		frappe.sendmail(
 			recipients=[u.email or u.name for u in users],
