@@ -86,6 +86,7 @@ class Versandsendung(Document):
 
 	def on_submit(self):
 		self._write_back_to_delivery_note()
+		self._release_shop_mail()
 
 	def on_cancel(self):
 		self.flags.ignore_links = True
@@ -436,6 +437,17 @@ class Versandsendung(Document):
 			},
 			update_modified=False,
 		)
+
+	def _release_shop_mail(self):
+		"""Die Versandmail des Shops wartet auf die Sendungsnummer: jetzt senden
+		(nur mit ecommerce_integrations, das auch die Nummer an den Shop meldet)."""
+		if self.delivery_note and self.shipment_number and "ecommerce_integrations" in frappe.get_installed_apps():
+			frappe.enqueue(
+				"ecommerce_integrations.ecommerce_integrations.shipping_mail.release",
+				delivery_note=self.delivery_note,
+				queue="short",
+				enqueue_after_commit=True,
+			)
 
 	def _clear_delivery_note_backref(self):
 		if not self.delivery_note:
