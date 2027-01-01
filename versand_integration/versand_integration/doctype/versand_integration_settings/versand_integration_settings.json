@@ -23,38 +23,175 @@
   "strecke_print_format",
   "section_strecke_auto",
   "strecke_auto",
-  "strecke_lieferant"
+  "strecke_lieferant",
+  "section_dropshipper",
+  "dropshipper",
+  "dropship_warehouse",
+  "telegram_bot_token"
  ],
  "fields": [
-  {"fieldname": "section_tracking", "fieldtype": "Section Break", "label": "Sendungsverfolgung"},
-  {"fieldname": "tracking_enabled", "fieldtype": "Check", "label": "Automatische Sendungsverfolgung aktiv", "default": 1, "description": "Stündlicher Hintergrund-Job aktualisiert offene Sendungen."},
-  {"fieldname": "tracking_interval_hourly", "fieldtype": "Int", "label": "Mindestabstand zwischen Abfragen (Stunden)", "default": 1, "description": "Eine Sendung wird frühestens nach so vielen Stunden erneut abgefragt."},
-  {"fieldname": "tracking_stop_after_days", "fieldtype": "Int", "label": "Verfolgung beenden nach (Tagen)", "default": 21, "description": "Nach so vielen Tagen ohne Zustellung wird die Verfolgung dieser Sendung gestoppt. Standard 21 Tage liegt bewusst unter der üblichen Aufbewahrungsfrist der Carrier (DHL z. B. ~4 Wochen) – zusätzlich überschreibt eine 'Unbekannt'-Antwort nie einen bereits bekannten Status (siehe 'Carrier liefert keine Trackingdaten mehr')."},
-  {"fieldname": "column_break_tracking", "fieldtype": "Column Break"},
-  {"fieldname": "tracking_notify_problems", "fieldtype": "Check", "label": "Bei Zustellproblem / Retoure benachrichtigen", "default": 1},
-  {"fieldname": "tracking_notify_role", "fieldtype": "Link", "label": "Benachrichtigen: Rolle", "options": "Role", "default": "Stock Manager", "description": "Alle Benutzer mit dieser Rolle erhalten eine Desk-Benachrichtigung."},
-  {"fieldname": "tracking_notify_email", "fieldtype": "Check", "label": "Zusätzlich per E-Mail", "default": 0},
-  {"fieldname": "section_druck", "fieldtype": "Section Break", "label": "Etikettendruck"},
-  {"fieldname": "label_drucker", "fieldtype": "Data", "label": "Drucker für Versandetiketten", "description": "Name des Druckers im DocType »Druckauftrag« (eigener Druckdienst). Gesetzt: Der Dialog »Versandetikett erstellen« bietet »Etikett direkt drucken« an. Leer = nur anzeigen."},
-  {"fieldname": "section_strecke", "fieldtype": "Section Break", "label": "Streckengeschäft (Lieferant verschickt)", "description": "Button »An Lieferant zum Versand senden« am Lieferschein: E-Mail mit Lieferschein an den Lieferanten, auf Wunsch mit eigenem Versandetikett (z. B. Ausland, eigener Tarif)."},
-  {"fieldname": "strecke_email", "fieldtype": "Data", "options": "Email", "label": "E-Mail des Lieferanten", "description": "Leer = Button wird nicht angezeigt."},
-  {"fieldname": "strecke_versandabsender", "fieldtype": "Link", "options": "Versandabsender", "label": "Absender auf dem eigenen Etikett"},
-  {"fieldname": "column_break_strecke", "fieldtype": "Column Break"},
-  {"fieldname": "strecke_carrier", "fieldtype": "Select", "options": "DPD\nDHL", "default": "DPD", "label": "Carrier für das eigene Etikett"},
-  {"fieldname": "strecke_print_format", "fieldtype": "Link", "options": "Print Format", "label": "Druckformat Lieferschein", "description": "Leer = Standard-Druckformat des Lieferscheins."},
-  {"fieldname": "section_strecke_auto", "fieldtype": "Section Break", "label": "Streckengeschäft: automatisch weiterleiten"},
-  {"fieldname": "strecke_auto", "fieldtype": "Check", "label": "Bezahlte Shop-Aufträge automatisch weiterleiten", "default": 0, "description": "Alle 15 Minuten: Lieferschein buchen und an die E-Mail-Adresse oben schicken. Nur Shop-Aufträge mit Zahlungsstatus »Paid«, Lieferung nach Deutschland, ohne Kundenkommentar und nur mit Ware dieses Lieferanten. Sonst kommt einmal ein Hinweis, der Auftrag bleibt liegen."},
-  {"fieldname": "strecke_lieferant", "fieldtype": "Link", "options": "Supplier", "label": "Lieferant", "depends_on": "strecke_auto", "mandatory_depends_on": "strecke_auto", "description": "Weitergeleitet wird Ware, bei der dieser Lieferant im Artikel eingetragen ist."}
+  {
+   "fieldname": "section_tracking",
+   "fieldtype": "Section Break",
+   "label": "Sendungsverfolgung"
+  },
+  {
+   "fieldname": "tracking_enabled",
+   "fieldtype": "Check",
+   "label": "Automatische Sendungsverfolgung aktiv",
+   "default": 1,
+   "description": "Stündlicher Hintergrund-Job aktualisiert offene Sendungen."
+  },
+  {
+   "fieldname": "tracking_interval_hourly",
+   "fieldtype": "Int",
+   "label": "Mindestabstand zwischen Abfragen (Stunden)",
+   "default": 1,
+   "description": "Eine Sendung wird frühestens nach so vielen Stunden erneut abgefragt."
+  },
+  {
+   "fieldname": "tracking_stop_after_days",
+   "fieldtype": "Int",
+   "label": "Verfolgung beenden nach (Tagen)",
+   "default": 21,
+   "description": "Nach so vielen Tagen ohne Zustellung wird die Verfolgung dieser Sendung gestoppt. Standard 21 Tage liegt bewusst unter der üblichen Aufbewahrungsfrist der Carrier (DHL z. B. ~4 Wochen) – zusätzlich überschreibt eine 'Unbekannt'-Antwort nie einen bereits bekannten Status (siehe 'Carrier liefert keine Trackingdaten mehr')."
+  },
+  {
+   "fieldname": "column_break_tracking",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tracking_notify_problems",
+   "fieldtype": "Check",
+   "label": "Bei Zustellproblem / Retoure benachrichtigen",
+   "default": 1
+  },
+  {
+   "fieldname": "tracking_notify_role",
+   "fieldtype": "Link",
+   "label": "Benachrichtigen: Rolle",
+   "options": "Role",
+   "default": "Stock Manager",
+   "description": "Alle Benutzer mit dieser Rolle erhalten eine Desk-Benachrichtigung."
+  },
+  {
+   "fieldname": "tracking_notify_email",
+   "fieldtype": "Check",
+   "label": "Zusätzlich per E-Mail",
+   "default": 0
+  },
+  {
+   "fieldname": "section_druck",
+   "fieldtype": "Section Break",
+   "label": "Etikettendruck"
+  },
+  {
+   "fieldname": "label_drucker",
+   "fieldtype": "Data",
+   "label": "Drucker für Versandetiketten",
+   "description": "Name des Druckers im DocType »Druckauftrag« (eigener Druckdienst). Gesetzt: Der Dialog »Versandetikett erstellen« bietet »Etikett direkt drucken« an. Leer = nur anzeigen."
+  },
+  {
+   "fieldname": "section_strecke",
+   "fieldtype": "Section Break",
+   "label": "Streckengeschäft (Lieferant verschickt)",
+   "description": "Button »An Lieferant zum Versand senden« am Lieferschein: E-Mail mit Lieferschein an den Lieferanten, auf Wunsch mit eigenem Versandetikett (z. B. Ausland, eigener Tarif)."
+  },
+  {
+   "fieldname": "strecke_email",
+   "fieldtype": "Data",
+   "options": "Email",
+   "label": "E-Mail des Lieferanten",
+   "description": "Leer = Button wird nicht angezeigt."
+  },
+  {
+   "fieldname": "strecke_versandabsender",
+   "fieldtype": "Link",
+   "options": "Versandabsender",
+   "label": "Absender auf dem eigenen Etikett"
+  },
+  {
+   "fieldname": "column_break_strecke",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "strecke_carrier",
+   "fieldtype": "Select",
+   "options": "DPD\nDHL",
+   "default": "DPD",
+   "label": "Carrier für das eigene Etikett"
+  },
+  {
+   "fieldname": "strecke_print_format",
+   "fieldtype": "Link",
+   "options": "Print Format",
+   "label": "Druckformat Lieferschein",
+   "description": "Leer = Standard-Druckformat des Lieferscheins."
+  },
+  {
+   "fieldname": "section_strecke_auto",
+   "fieldtype": "Section Break",
+   "label": "Streckengeschäft: automatisch weiterleiten"
+  },
+  {
+   "fieldname": "strecke_auto",
+   "fieldtype": "Check",
+   "label": "Bezahlte Shop-Aufträge automatisch weiterleiten",
+   "default": 0,
+   "description": "Alle 15 Minuten: Lieferschein buchen und an die E-Mail-Adresse oben schicken. Nur Shop-Aufträge mit Zahlungsstatus »Paid«, Lieferung nach Deutschland, ohne Kundenkommentar und nur mit Ware dieses Lieferanten. Sonst kommt einmal ein Hinweis, der Auftrag bleibt liegen."
+  },
+  {
+   "fieldname": "strecke_lieferant",
+   "fieldtype": "Link",
+   "options": "Supplier",
+   "label": "Lieferant",
+   "depends_on": "strecke_auto",
+   "mandatory_depends_on": "strecke_auto",
+   "description": "Weitergeleitet wird Ware, bei der dieser Lieferant im Artikel eingetragen ist."
+  },
+  {
+   "fieldname": "section_dropshipper",
+   "fieldtype": "Section Break",
+   "label": "Dropshipper auf Knopfdruck",
+   "description": "Knopf »Dropshipper verschickt« am Auftrag: Lieferschein nur mit den Artikeln dieses Lieferanten, Etikett kaufen, beides an den Lieferanten schicken."
+  },
+  {
+   "fieldname": "dropshipper",
+   "fieldtype": "Table",
+   "options": "Dropshipper",
+   "label": "Dropshipper"
+  },
+  {
+   "fieldname": "dropship_warehouse",
+   "fieldtype": "Link",
+   "options": "Warehouse",
+   "label": "Lager für Dropshipping",
+   "description": "Aus diesem Lager bucht der Lieferschein. Die Artikel brauchen »Negativen Bestand zulassen«."
+  },
+  {
+   "fieldname": "telegram_bot_token",
+   "fieldtype": "Password",
+   "label": "Telegram-Bot-Token"
+  }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2027-01-01 13:30:00",
+ "modified": "2027-01-01 15:00:00",
  "modified_by": "Administrator",
  "module": "Versand Integration",
  "name": "Versand Integration Settings",
  "owner": "Administrator",
  "permissions": [
-  {"create": 1, "delete": 1, "email": 1, "print": 1, "read": 1, "role": "System Manager", "share": 1, "write": 1}
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
  ],
  "sort_field": "modified",
  "sort_order": "DESC",

@@ -34,6 +34,7 @@ frappe.ui.form.on("Delivery Note", {
 			);
 		}
 		add_dropship_button(frm);
+		add_dropshipper_buttons(frm);
 	},
 });
 
@@ -42,6 +43,42 @@ function add_dropship_button(frm) {
 		if (!email) return;
 		frm.add_custom_button(__("An Lieferant zum Versand senden"), () => send_to_supplier(frm, email), __("Versand"));
 	});
+}
+
+// Dropshipper aus der Tabelle in den Settings: Etikett-Vorschlag und »An … senden«
+async function add_dropshipper_buttons(frm) {
+	const name = frm.doc.name;
+	const rows = await frappe.xcall("versand_integration.dropship.get_suppliers", { delivery_note: name });
+	if (frm.doc.name !== name) return;
+	frm.vi_dropshipper = rows[0] || null;
+	for (const r of rows) {
+		frm.add_custom_button(__("An {0} senden", [r.name]), () => send_to_dropshipper(frm, r), __("Versand"));
+	}
+}
+
+function send_to_dropshipper(frm, r) {
+	if (r.carrier && !frm.doc.vi_versandsendung) {
+		frappe.msgprint(__("Bitte zuerst »Versandetikett erstellen«, das Etikett geht mit an {0}.", [frappe.utils.escape_html(r.name)]));
+		return;
+	}
+	const d = new frappe.ui.Dialog({
+		title: __("An {0} senden", [r.name]),
+		fields: [
+			{ fieldname: "info", fieldtype: "HTML", options: `<p>${r.telegram ? __("Lieferschein und Etikett per E-Mail und Telegram.") : __("Lieferschein und Etikett per E-Mail.")}</p>` },
+			{ fieldname: "note", fieldtype: "Small Text", label: __("Hinweis an den Dropshipper") },
+			{ fieldname: "allow_unpaid", fieldtype: "Check", label: __("Auch senden, wenn der Shop-Auftrag noch nicht bezahlt ist") },
+		],
+		primary_action_label: __("Senden"),
+		async primary_action(v) {
+			d.hide();
+			await frappe.xcall("versand_integration.dropship.send", {
+				delivery_note: frm.doc.name, supplier: r.supplier, note: v.note || null, allow_unpaid: v.allow_unpaid || 0,
+			});
+			frappe.show_alert({ message: __("An {0} gesendet", [r.name]), indicator: "green" });
+			frm.reload_doc();
+		},
+	});
+	d.show();
 }
 
 async function send_to_supplier(frm, email) {
@@ -102,7 +139,8 @@ async function choose_carrier_and_create(frm) {
 		frappe.xcall("versand_integration.api.get_label_options"),
 		addr ? frappe.db.get_value("Address", addr, "country").then((r) => r.message?.country) : null,
 	]);
-	const suggestion = suggest_shipping(frm, country);
+	const ds = frm.vi_dropshipper;
+	const suggestion = ds?.carrier ? { carrier: ds.carrier, product: ds.product } : suggest_shipping(frm, country);
 
 	const d = new frappe.ui.Dialog({
 		title: __("Versandetikett erstellen"),
@@ -125,7 +163,7 @@ async function choose_carrier_and_create(frm) {
 				label: __("Gewicht (kg)"),
 				fieldtype: "Float",
 				precision: 3,
-				default: frm.doc.total_net_weight || "",
+				default: frm.doc.total_net_weight || ds?.weight || "",
 				depends_on: "eval:doc.carrier != 'Deutsche Post'",
 				mandatory_depends_on: "eval:doc.carrier != 'Deutsche Post'",
 				description: __("Mit Verpackung."),
@@ -141,7 +179,7 @@ async function choose_carrier_and_create(frm) {
 				fieldname: "print_label",
 				label: __("Etikett direkt drucken"),
 				fieldtype: "Check",
-				default: opts.printer ? 1 : 0,
+				default: opts.printer && !ds ? 1 : 0, // beim Dropshipper druckt der Lieferant
 				hidden: opts.printer ? 0 : 1,
 				description: opts.printer ? __("Drucker: {0}", [frappe.utils.escape_html(opts.printer)]) : "",
 			},

@@ -13,6 +13,7 @@ required_apps = ["frappe/erpnext"]
 # ---------------------------------------------------------------------------
 doctype_js = {
 	"Delivery Note": "public/js/delivery_note.js",
+	"Sales Order": "public/js/sales_order.js",
 }
 
 # ---------------------------------------------------------------------------
