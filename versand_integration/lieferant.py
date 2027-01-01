@@ -91,20 +91,31 @@ def summarize_sales(lines, periods: dict) -> list[dict]:
 	return sorted(rows, key=lambda r: (r["item_code"], r["ek"] or 0))
 
 
+def billing_range(supplier: str) -> str | None:
+	"""Sortimentsbereich der Ware, die für den Lieferanten verkauft wird (Zeile »Dropshipper«)."""
+	if not frappe.get_meta("Item").has_field("sortimentsbereich"):
+		return None
+	return frappe.db.get_value(
+		"Dropshipper", {"supplier": supplier, "parenttype": "Versand Integration Settings"}, "abrechnung_bereich"
+	)
+
+
 def sales_data(supplier: str, monat: str) -> dict:
-	"""Berechnete Artikel dieses Lieferanten im Monat zu seinem EK, Gutschriften abgezogen.
+	"""Im Monat für diesen Lieferanten verkaufte Artikel zu seinem EK, Gutschriften abgezogen.
 
 	Verkaufsstücklisten zählen mit ihren Einzelteilen. Kundennamen und Verkaufspreise gehen nicht raus.
 	"""
 	start, end = month_range(monat)
+	bereich = billing_range(supplier)
+	if not bereich:
+		frappe.throw(_("Für diesen Lieferanten ist keine Abrechnung eingerichtet."))
 	lines = frappe.db.sql(
 		"""SELECT si.posting_date, i.name AS item_code, i.item_name, sii.stock_qty AS qty
 		   FROM `tabSales Invoice Item` sii
 		   JOIN `tabSales Invoice` si ON si.name = sii.parent AND si.docstatus = 1
 		   JOIN `tabItem` i ON i.name = sii.item_code
 		   WHERE si.posting_date BETWEEN %(start)s AND %(end)s
-		     AND EXISTS (SELECT 1 FROM `tabItem Supplier` s
-		                 WHERE s.parent = i.name AND s.parenttype = 'Item' AND s.supplier = %(supplier)s)
+		     AND i.sortimentsbereich = %(bereich)s
 		   UNION ALL
 		   SELECT si.posting_date, i.name, i.item_name, sii.stock_qty * b.qty
 		   FROM `tabSales Invoice Item` sii
@@ -113,11 +124,10 @@ def sales_data(supplier: str, monat: str) -> dict:
 		   JOIN `tabProduct Bundle Item` b ON b.parent = pb.name
 		   JOIN `tabItem` i ON i.name = b.item_code
 		   WHERE si.posting_date BETWEEN %(start)s AND %(end)s
-		     AND EXISTS (SELECT 1 FROM `tabItem Supplier` s
-		                 WHERE s.parent = i.name AND s.parenttype = 'Item' AND s.supplier = %(supplier)s)
-		     AND NOT EXISTS (SELECT 1 FROM `tabItem Supplier` s
-		                     WHERE s.parent = sii.item_code AND s.parenttype = 'Item' AND s.supplier = %(supplier)s)""",
-		{"start": start, "end": end, "supplier": supplier},
+		     AND i.sortimentsbereich = %(bereich)s
+		     AND NOT EXISTS (SELECT 1 FROM `tabItem` v
+		                     WHERE v.name = sii.item_code AND v.sortimentsbereich = %(bereich)s)""",
+		{"start": start, "end": end, "bereich": bereich},
 		as_dict=True,
 	)
 	rows = summarize_sales(lines, price_periods(supplier))
@@ -149,6 +159,7 @@ def page_data() -> dict:
 		"supplier_name": frappe.db.get_value("Supplier", supplier, "supplier_name"),
 		"rows": rows,
 		"shipments": shipments(supplier),
+		"billing": bool(billing_range(supplier)),
 		"reports": frappe.get_all(
 			"Lieferantenmeldung",
 			filters={"supplier": supplier},

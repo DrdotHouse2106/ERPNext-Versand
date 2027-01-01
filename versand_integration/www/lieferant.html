@@ -27,7 +27,7 @@ section { display: none; } section.on { display: block; } #msg { position: fixed
 {% if not valid %}<h1>Kein Zugang</h1><p class="mut">Dieser Benutzer ist keinem Lieferanten zugeordnet.</p><a href="/?cmd=web_logout">Abmelden</a>
 {% else %}
 <header><h1>Hallo {{ data.supplier_name.split(" ")[0] | e }}</h1><a class="mut" href="/?cmd=web_logout">Abmelden</a></header>
-<nav><button data-tab="bestand" class="on">Bestand und EK</button><button data-tab="neu">Neuer Artikel</button><button data-tab="versand">Sendungen</button><button data-tab="abrechnung">Abrechnung</button><button data-tab="verlauf">Meine Meldungen</button></nav>
+<nav><button data-tab="bestand" class="on">Bestand und EK</button><button data-tab="neu">Neuer Artikel</button><button data-tab="versand">Sendungen</button>{% if data.billing %}<button data-tab="abrechnung">Abrechnung</button>{% endif %}<button data-tab="verlauf">Meine Meldungen</button></nav>
 
 <section id="bestand" class="on">
 <input id="q" type="search" placeholder="Nummer oder Name suchen" autocomplete="off">
@@ -50,7 +50,7 @@ section { display: none; } section.on { display: block; } #msg { position: fixed
 <div class="num"><a href="/api/method/versand_integration.lieferant.download?delivery_note={{ s.name | urlencode }}"><button>Lieferschein</button></a>{% if s.has_label %} <a href="/api/method/versand_integration.lieferant.download?delivery_note={{ s.name | urlencode }}&was=etikett"><button>Etikett</button></a>{% endif %}</div></li>{% else %}<li class="mut">Zurzeit nichts zu verschicken.</li>{% endfor %}</ul></section>
 
 <section id="abrechnung"><div class="werk weg"><input id="monat" type="month" min="2027-01" aria-label="Monat"><button id="drucken">Drucken</button></div>
-<h2 id="abrtitel"></h2><p class="mut">{{ data.supplier_name | e }} · verkaufte Artikel laut Rechnungen, Gutschriften abgezogen, zu deinem EK</p>
+<h2 id="abrtitel"></h2><p class="mut">{{ data.supplier_name | e }} · für dich verkaufte Artikel laut Rechnungen, Gutschriften abgezogen, zu deinem EK</p>
 <p id="abrhinweis" class="mut"></p><table><thead><tr><th>Artikel</th><th>Bezeichnung</th><th class="r">Menge</th><th class="r">EK</th><th class="r">Summe</th></tr></thead><tbody id="abrzeilen"></tbody></table>
 <form class="card weg" id="abrform"><label class="drop"><b>Abrechnung hier hineinziehen oder anklicken</b>PDF oder E-Rechnung (XML), höchstens 10 MB<input name="rechnung" type="file" accept="application/pdf,.xml,text/xml" required></label><button class="main">Abrechnung senden</button></form></section>
 
@@ -108,7 +108,7 @@ async function abrechnung() {
 	$("#abrhinweis").textContent = [d.offen && "Der Monat läuft noch, die Zahlen können sich ändern.", d.rows.some((z) => z.ek === null) && "Bei „fehlt“ ist kein EK hinterlegt, bitte unter „Bestand und EK“ eintragen.", !d.rows.length && "In diesem Monat wurde nichts verkauft."].filter(Boolean).join(" ");
 }
 { const t = new Date(); t.setDate(0); const v = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0"); monat.value = v < "2027-01" ? "2027-01" : v; }
-monat.onchange = abrechnung; $('[data-tab="abrechnung"]').addEventListener("click", abrechnung); $("#drucken").onclick = () => print();
+monat.onchange = abrechnung; $('[data-tab="abrechnung"]')?.addEventListener("click", abrechnung); $("#drucken").onclick = () => print();
 $("#abrform").onsubmit = (e) => { e.preventDefault(); send(e.target, "upload_billing", "Danke, die Abrechnung ist angekommen.", { monat: monat.value }); };
 $("#wunsch").onclick = () => { const f = $("#wunschform"); f.hidden = !f.hidden; if (!f.hidden) f.text.focus(); };
 $("#wunschform").onsubmit = (e) => { e.preventDefault(); send(e.target, "wish", "Danke, dein Wunsch ist angekommen."); };
