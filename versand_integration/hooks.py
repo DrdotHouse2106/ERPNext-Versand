@@ -33,7 +33,10 @@ doc_events = {
 # ---------------------------------------------------------------------------
 scheduler_events = {
 	"hourly_long": ["versand_integration.tracking.poll_open_shipments"],
-	"cron": {"0 8 * * 1-5": ["versand_integration.strecke.remind_missing_tracking"]},
+	"cron": {
+		"0 8 * * 1-5": ["versand_integration.strecke.remind_missing_tracking"],
+		"*/15 * * * *": ["versand_integration.strecke_auto.forward_paid_orders"],
+	},
 }
 
 # ---------------------------------------------------------------------------

@@ -18,7 +18,10 @@
   "strecke_versandabsender",
   "column_break_strecke",
   "strecke_carrier",
-  "strecke_print_format"
+  "strecke_print_format",
+  "section_strecke_auto",
+  "strecke_auto",
+  "strecke_lieferant"
  ],
  "fields": [
   {"fieldname": "section_tracking", "fieldtype": "Section Break", "label": "Sendungsverfolgung"},
@@ -34,11 +37,14 @@
   {"fieldname": "strecke_versandabsender", "fieldtype": "Link", "options": "Versandabsender", "label": "Absender auf dem eigenen Etikett"},
   {"fieldname": "column_break_strecke", "fieldtype": "Column Break"},
   {"fieldname": "strecke_carrier", "fieldtype": "Select", "options": "DPD\nDHL", "default": "DPD", "label": "Carrier für das eigene Etikett"},
-  {"fieldname": "strecke_print_format", "fieldtype": "Link", "options": "Print Format", "label": "Druckformat Lieferschein", "description": "Leer = Standard-Druckformat des Lieferscheins."}
+  {"fieldname": "strecke_print_format", "fieldtype": "Link", "options": "Print Format", "label": "Druckformat Lieferschein", "description": "Leer = Standard-Druckformat des Lieferscheins."},
+  {"fieldname": "section_strecke_auto", "fieldtype": "Section Break", "label": "Streckengeschäft: automatisch weiterleiten"},
+  {"fieldname": "strecke_auto", "fieldtype": "Check", "label": "Bezahlte Shop-Aufträge automatisch weiterleiten", "default": 0, "description": "Alle 15 Minuten: Lieferschein buchen und an die E-Mail-Adresse oben schicken. Nur Shop-Aufträge mit Zahlungsstatus »Paid«, Lieferung nach Deutschland, ohne Kundenkommentar und nur mit Ware dieses Lieferanten. Sonst kommt einmal ein Hinweis, der Auftrag bleibt liegen."},
+  {"fieldname": "strecke_lieferant", "fieldtype": "Link", "options": "Supplier", "label": "Lieferant", "depends_on": "strecke_auto", "mandatory_depends_on": "strecke_auto", "description": "Weitergeleitet wird Ware, bei der dieser Lieferant im Artikel eingetragen ist."}
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-09-10 12:00:00",
+ "modified": "2027-01-01 12:00:00",
  "modified_by": "Administrator",
  "module": "Versand Integration",
  "name": "Versand Integration Settings",

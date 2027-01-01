@@ -63,13 +63,14 @@ async function send_to_supplier(frm, email) {
 				description: __("Vorbelegt bei Lieferung ins Ausland (Lieferland: {0}).", [frappe.utils.escape_html(country || "?")]),
 			},
 			{ fieldname: "note", fieldtype: "Small Text", label: __("Zusätzlicher Hinweis an den Lieferanten") },
+			{ fieldname: "allow_unpaid", fieldtype: "Check", label: __("Auch senden, wenn der Shop-Auftrag noch nicht bezahlt ist") },
 		],
 		primary_action_label: __("Senden"),
 		primary_action(values) {
 			d.hide();
 			frappe.call({
 				method: "versand_integration.api.send_to_dropship_supplier",
-				args: { delivery_note: frm.doc.name, own_label: values.own_label, note: values.note || null },
+				args: { delivery_note: frm.doc.name, own_label: values.own_label, note: values.note || null, allow_unpaid: values.allow_unpaid },
 				freeze: true,
 				freeze_message: __("Wird gesendet …"),
 				callback: (r) => {

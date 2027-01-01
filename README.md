@@ -239,6 +239,10 @@ Für Ware, die ein Lieferant direkt an den Kunden schickt. Einstellungen unter *
 
 Am gebuchten Lieferschein: **Versand → An Lieferant zum Versand senden**. Die E-Mail an den Lieferanten enthält den Lieferschein als PDF. Mit dem Häkchen **Eigenes Versandetikett** wird vorher eine Versandsendung mit dem eingestellten Carrier und Absender erstellt und das Etikett mitgeschickt. Bei Lieferung ins Ausland ist das Häkchen vorbelegt, weil der eigene Tarif dort meist günstiger ist. Der Versand wird als Kommentar am Lieferschein vermerkt.
 
+Ist der Shop-Auftrag noch nicht bezahlt (`shopware_payment_status` ≠ `Paid`), bricht das Senden ab, außer das Häkchen **Auch senden, wenn … noch nicht bezahlt** ist gesetzt.
+
+**Automatisch weiterleiten:** Mit **Bezahlte Shop-Aufträge automatisch weiterleiten** und einem **Lieferanten** bucht ein Job alle 15 Minuten den Lieferschein und schickt die E-Mail. Voraussetzung: Shop-Auftrag bezahlt, Lieferung nach Deutschland, kein Kundenkommentar, nur Ware dieses Lieferanten. Alles andere meldet der Job einmal (Glocke und Kommentar am Auftrag) und lässt es liegen. Standard: aus.
+
 Hat der Kunde der Weitergabe von E-Mail und Telefon widersprochen (`ecommerce_carrier_data_optout` am Lieferschein, gesetzt von ecommerce_integrations), lässt die Versandsendung beides weg.
 
 ## Installation

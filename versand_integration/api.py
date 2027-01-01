@@ -138,18 +138,26 @@ def create_week_shipments(source: str, create_label: int = 1, count: int = 5):
 
 
 @frappe.whitelist()
-def send_to_dropship_supplier(delivery_note: str, own_label: int = 0, note: str | None = None):
+def send_to_dropship_supplier(
+	delivery_note: str, own_label: int = 0, note: str | None = None, allow_unpaid: int = 0
+):
 	"""Streckengeschäft: Lieferschein per E-Mail an den Lieferanten, der verschickt.
 
 	Mit ``own_label`` wird vorher ein eigenes Etikett (Carrier und Absender aus den
 	Versand Integration Settings) erstellt und mitgeschickt – z. B. fürs Ausland,
-	wo der eigene Tarif günstiger ist als der des Lieferanten.
+	wo der eigene Tarif günstiger ist als der des Lieferanten. Unbezahlte
+	Shop-Aufträge gehen nur mit ``allow_unpaid`` raus.
 	"""
 	settings = frappe.get_single("Versand Integration Settings")
 	if not settings.strecke_email:
 		frappe.throw(_("In den Versand Integration Settings ist keine E-Mail für das Streckengeschäft hinterlegt."))
 	dn = frappe.get_doc("Delivery Note", delivery_note)
 	dn.check_permission("email")
+	from versand_integration.strecke_auto import unpaid_orders
+
+	unpaid = unpaid_orders(dn)
+	if unpaid and not cint(allow_unpaid):
+		frappe.throw(_("Noch nicht bezahlt: {0}. Nicht an den Lieferanten gesendet.").format(", ".join(unpaid)))
 
 	attachments = [
 		frappe.attach_print(
