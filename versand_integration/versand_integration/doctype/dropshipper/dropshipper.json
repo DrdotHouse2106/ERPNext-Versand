@@ -11,7 +11,11 @@
   "column_break_1",
   "carrier",
   "product",
-  "weight"
+  "weight",
+  "section_stock",
+  "show_stock_page",
+  "stock_page_url",
+  "stock_page_key"
  ],
  "fields": [
   {
@@ -64,6 +68,33 @@
    "fieldtype": "Float",
    "label": "Gewicht (Vorschlag, kg)",
    "description": "Wenn die Artikel kein Gewicht haben."
+  },
+  {
+   "fieldname": "section_stock",
+   "fieldtype": "Section Break",
+   "label": "Bestandsseite für den Lieferanten"
+  },
+  {
+   "fieldname": "show_stock_page",
+   "fieldtype": "Check",
+   "label": "Bestandsseite freigeben",
+   "default": "0",
+   "description": "Der Lieferant sieht unter dem Link unten den Bestand seiner Artikel in unseren Lagern, ohne Preise und ohne Anmeldung."
+  },
+  {
+   "fieldname": "stock_page_url",
+   "fieldtype": "Small Text",
+   "label": "Link zur Bestandsseite",
+   "read_only": 1,
+   "description": "Wer den Link hat, sieht die Seite. Haken entfernen und speichern macht ihn ungültig, erneutes Setzen erzeugt einen neuen."
+  },
+  {
+   "fieldname": "stock_page_key",
+   "fieldtype": "Data",
+   "label": "Schlüssel",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
   }
  ],
  "istable": 1,

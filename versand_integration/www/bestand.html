@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Bestand{% if valid %} {{ supplier_name | e }}{% endif %}</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f7f8; --card: #fff; --ink: #1f2328; --mut: #6b7280; --line: #e5e7eb; --warn: #b42318; }
+@media (prefers-color-scheme: dark) { :root { --bg: #15171a; --card: #1e2125; --ink: #eceef0; --mut: #9aa1ab; --line: #2e3238; --warn: #ff8a7a; } }
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; } h1 { font-size: 24px; margin: 0; } .mut { color: var(--mut); font-size: 14px; }
+input { width: 100%; margin: 18px 0 12px; padding: 12px 14px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+ul { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+li { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); } li:last-child { border-bottom: 0; }
+b { font-size: 20px; font-variant-numeric: tabular-nums; } .qty { text-align: right; white-space: nowrap; } .leer b { color: var(--warn); }
+</style>
+</head>
+<body><main>
+{% if not valid %}<h1>Link ungültig</h1><p class="mut">Bitte einen neuen Link anfordern.</p>
+{% else %}
+<h1>Bestand {{ supplier_name | e }}</h1><div class="mut">Stand {{ as_of }} Uhr · {{ rows | length }} Artikel · Leeres steht oben</div>
+<input id="q" type="search" placeholder="Nummer oder Name suchen" autocomplete="off">
+<ul>{% for r in rows %}<li class="{{ "" if r.available else "leer" }}"><div><strong>{{ r.item_code | e }}</strong><br><span class="mut">{{ r.item_name | e }}</span></div>
+<div class="qty"><b>{{ "%g" | format(r.available) }}</b>{% if r.reserved %}<br><span class="mut">{{ "%g" | format(r.reserved) }} reserviert</span>{% endif %}</div></li>{% endfor %}</ul>
+<script>document.getElementById("q").oninput = (e) => { const t = e.target.value.toLowerCase(); document.querySelectorAll("li").forEach((l) => { l.hidden = false; l.style.display = l.textContent.toLowerCase().includes(t) ? "" : "none"; }); };</script>
+{% endif %}
+</main></body></html>
