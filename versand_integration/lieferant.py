@@ -103,31 +103,36 @@ def billing_range(supplier: str) -> str | None:
 def sales_data(supplier: str, monat: str) -> dict:
 	"""Im Monat für diesen Lieferanten verkaufte Artikel zu seinem EK, Gutschriften abgezogen.
 
-	Verkaufsstücklisten zählen mit ihren Einzelteilen. Kundennamen und Verkaufspreise gehen nicht raus.
+	Es zählen Artikel, die im Sortimentsbereich des Lieferanten liegen UND ihn als Lieferanten haben: So
+	bleiben von ihm gekaufte Teile und dort einsortierte Ware anderer draußen. Verkaufsstücklisten zählen
+	mit ihren Einzelteilen, außer der Lieferant liefert die Stückliste selbst als Ganzes. Kundennamen und Verkaufspreise gehen nicht raus.
 	"""
 	start, end = month_range(monat)
 	bereich = billing_range(supplier)
 	if not bereich:
 		frappe.throw(_("Für diesen Lieferanten ist keine Abrechnung eingerichtet."))
 	lines = frappe.db.sql(
-		"""SELECT si.posting_date, i.name AS item_code, i.item_name, sii.stock_qty AS qty
-		   FROM `tabSales Invoice Item` sii
-		   JOIN `tabSales Invoice` si ON si.name = sii.parent AND si.docstatus = 1
-		   JOIN `tabItem` i ON i.name = sii.item_code
-		   WHERE si.posting_date BETWEEN %(start)s AND %(end)s
-		     AND i.sortimentsbereich = %(bereich)s
+		"""WITH eigene AS (
+		     SELECT i.name, i.item_name FROM `tabItem` i
+		     WHERE i.sortimentsbereich = %(bereich)s
+		       AND EXISTS (SELECT 1 FROM `tabItem Supplier` s
+		                   WHERE s.parent = i.name AND s.parenttype = 'Item' AND s.supplier = %(supplier)s)
+		   ), verkauft AS (
+		     SELECT si.posting_date, sii.item_code, sii.stock_qty
+		     FROM `tabSales Invoice Item` sii
+		     JOIN `tabSales Invoice` si ON si.name = sii.parent AND si.docstatus = 1
+		     WHERE si.posting_date BETWEEN %(start)s AND %(end)s
+		   )
+		   SELECT v.posting_date, e.name AS item_code, e.item_name, v.stock_qty AS qty
+		   FROM verkauft v JOIN eigene e ON e.name = v.item_code
 		   UNION ALL
-		   SELECT si.posting_date, i.name, i.item_name, sii.stock_qty * b.qty
-		   FROM `tabSales Invoice Item` sii
-		   JOIN `tabSales Invoice` si ON si.name = sii.parent AND si.docstatus = 1
-		   JOIN `tabProduct Bundle` pb ON pb.new_item_code = sii.item_code AND pb.disabled = 0
+		   SELECT v.posting_date, e.name, e.item_name, v.stock_qty * b.qty
+		   FROM verkauft v
+		   JOIN `tabProduct Bundle` pb ON pb.new_item_code = v.item_code AND pb.disabled = 0
 		   JOIN `tabProduct Bundle Item` b ON b.parent = pb.name
-		   JOIN `tabItem` i ON i.name = b.item_code
-		   WHERE si.posting_date BETWEEN %(start)s AND %(end)s
-		     AND i.sortimentsbereich = %(bereich)s
-		     AND NOT EXISTS (SELECT 1 FROM `tabItem` v
-		                     WHERE v.name = sii.item_code AND v.sortimentsbereich = %(bereich)s)""",
-		{"start": start, "end": end, "bereich": bereich},
+		   JOIN eigene e ON e.name = b.item_code
+		   WHERE v.item_code NOT IN (SELECT name FROM eigene)""",
+		{"start": start, "end": end, "bereich": bereich, "supplier": supplier},
 		as_dict=True,
 	)
 	rows = summarize_sales(lines, price_periods(supplier))
