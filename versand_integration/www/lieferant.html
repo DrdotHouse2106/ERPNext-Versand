@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Lieferantenseite</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f7f8; --card: #fff; --ink: #1f2328; --mut: #6b7280; --line: #e5e7eb; --ac: #e8590c; --ok: #1a7f37; --warn: #b42318; }
+@media (prefers-color-scheme: dark) { :root { --bg: #15171a; --card: #1e2125; --ink: #eceef0; --mut: #9aa1ab; --line: #2e3238; --ac: #ff8a4c; --ok: #5fd07f; --warn: #ff8a7a; } }
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 20px 16px 60px; } header { display: flex; justify-content: space-between; align-items: center; gap: 12px; } h1 { font-size: 22px; margin: 0; }
+.mut { color: var(--mut); font-size: 14px; } a { color: inherit; }
+nav { display: flex; gap: 6px; margin: 18px 0; overflow-x: auto; } nav button { white-space: nowrap; }
+button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: inherit; padding: 9px 14px; border-radius: 10px; } button.on, button.main { background: var(--ac); border-color: var(--ac); color: #fff; } button:disabled { opacity: .5; }
+input, textarea { width: 100%; padding: 11px 13px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; } label { display: block; margin: 12px 0 4px; font-size: 14px; color: var(--mut); }
+ul { list-style: none; margin: 12px 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; } li { padding: 12px 14px; border-bottom: 1px solid var(--line); } li:last-child { border: 0; }
+.row { display: flex; gap: 12px; justify-content: space-between; align-items: center; } .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .num b { font-size: 19px; } .leer b { color: var(--warn); }
+.ek { display: none; gap: 8px; margin-top: 10px; } .ek.on { display: flex; flex-wrap: wrap; } .ek input { flex: 1 1 130px; width: auto; } .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 16px 16px; }
+section { display: none; } section.on { display: block; } #msg { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 520px; margin: auto; padding: 12px 16px; border-radius: 10px; color: #fff; display: none; }
+.pill { font-size: 13px; padding: 2px 9px; border-radius: 20px; border: 1px solid var(--line); } footer { margin-top: 30px; text-align: center; }
+</style>
+</head>
+<body><main>
+{% if not valid %}<h1>Kein Zugang</h1><p class="mut">Dieser Benutzer ist keinem Lieferanten zugeordnet.</p><a href="/?cmd=web_logout">Abmelden</a>
+{% else %}
+<header><h1>Hallo {{ data.supplier_name.split(" ")[0] | e }}</h1><a class="mut" href="/?cmd=web_logout">Abmelden</a></header>
+<nav><button data-tab="bestand" class="on">Bestand und EK</button><button data-tab="neu">Neuer Artikel</button><button data-tab="versand">Sendungen</button><button data-tab="verlauf">Meine Meldungen</button></nav>
+
+<section id="bestand" class="on">
+<input id="q" type="search" placeholder="Nummer oder Name suchen" autocomplete="off">
+<ul>{% for r in data["rows"] %}<li class="{{ "" if r.available else "leer" }}" data-s="{{ (r.item_code ~ " " ~ r.item_name) | lower | e }}"><div class="row"><div><strong>{{ r.item_code | e }}</strong><br><span class="mut">{{ r.item_name | e }}</span></div>
+<div class="num"><b>{{ "%g" | format(r.available) }}</b> Stk<br><button class="ekb">EK {% if r.ek %}{{ ("%.2f" | format(r.ek)).replace(".", ",") }} €{% else %}fehlt{% endif %}</button></div></div>
+<form class="ek" data-item="{{ r.item_code | e }}"><input name="ek" inputmode="decimal" placeholder="Neuer EK netto" required><input name="gueltig_ab" type="date" title="Gültig ab"><button class="main">Senden</button></form></li>{% endfor %}</ul>
+<p class="mut">Ein neuer EK gilt erst, wenn er bestätigt ist.</p>
+</section>
+
+<section id="neu"><form class="card" id="neuform">
+<label>Titel</label><input name="titel" required maxlength="140"><label>EK netto in €</label><input name="ek" inputmode="decimal" required>
+<label>Gewicht in kg</label><input name="gewicht" inputmode="decimal" placeholder="z. B. 0,05"><label>Beschreibung (Maße, Material, Farben, wofür)</label><textarea name="beschreibung" rows="5"></textarea>
+<label>Fotos (höchstens 8)</label><input name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><p><button class="main">Artikel einreichen</button></p></form></section>
+
+<section id="versand"><ul>{% for s in data.shipments %}<li class="row"><div><strong>{{ s.name | e }}</strong><br><span class="mut">{{ frappe.utils.formatdate(s.posting_date, "dd.MM.yyyy") }} · {{ s.customer_name | e }}</span></div>
+<div class="num"><a href="/api/method/versand_integration.lieferant.download?delivery_note={{ s.name | urlencode }}"><button>Lieferschein</button></a>{% if s.has_label %} <a href="/api/method/versand_integration.lieferant.download?delivery_note={{ s.name | urlencode }}&was=etikett"><button>Etikett</button></a>{% endif %}</div></li>{% else %}<li class="mut">Zurzeit nichts zu verschicken.</li>{% endfor %}</ul></section>
+
+<section id="verlauf"><ul>{% for m in data.reports %}<li><div class="row"><div><strong>{{ m.art | e }}</strong><br><span class="mut">{{ m.titel | e }}{% if m.neuer_ek %} · {{ ("%.2f" | format(m.neuer_ek)).replace(".", ",") }} €{% endif %}</span></div><span class="pill">{{ m.status | e }}</span></div>{% if m.antwort %}<p>{{ m.antwort | e }}</p>{% endif %}</li>{% else %}<li class="mut">Noch keine Meldungen.</li>{% endfor %}</ul></section>
+
+<footer><button id="wunsch">Dir fehlt noch eine Funktion?</button><form class="card" id="wunschform" hidden style="text-align:left;margin-top:12px"><label>Was würde dir helfen?</label><textarea name="text" rows="4" required></textarea><p><button class="main">Absenden</button></p></form></footer>
+<div id="msg" role="status"></div>
+<script>
+const csrf = {{ csrf | tojson }}, $ = (s) => document.querySelector(s), all = (s) => document.querySelectorAll(s);
+function msg(t, ok) { const m = $("#msg"); m.textContent = t; m.style.background = ok ? "#1a7f37" : "#b42318"; m.style.display = "block"; setTimeout(() => (m.style.display = "none"), 6000); }
+async function send(form, method, done, extra) {
+	const b = form.querySelector("button.main"), body = new FormData(form); Object.entries(extra || {}).forEach(([k, v]) => body.set(k, v)); b.disabled = true;
+	try {
+		const r = await fetch("/api/method/versand_integration.lieferant." + method, { method: "POST", body, headers: { Accept: "application/json", "X-Frappe-CSRF-Token": csrf } });
+		const d = await r.json().catch(() => ({}));
+		if (r.ok) { msg(done, true); form.reset(); return true; }
+		let t = "Das hat nicht geklappt."; try { t = JSON.parse(JSON.parse(d._server_messages)[0]).message; } catch (e) {} msg(t, false);
+	} catch (e) { msg("Keine Verbindung.", false); } finally { b.disabled = false; }
+}
+all("nav button").forEach((b) => (b.onclick = () => { all("nav button, section").forEach((x) => x.classList.remove("on")); b.classList.add("on"); $("#" + b.dataset.tab).classList.add("on"); }));
+$("#q").oninput = (e) => all("#bestand li").forEach((l) => (l.style.display = l.dataset.s.includes(e.target.value.toLowerCase()) ? "" : "none"));
+all(".ekb").forEach((b) => (b.onclick = () => { const f = b.closest("li").querySelector("form"); f.classList.toggle("on"); if (f.classList.contains("on")) f.ek.focus(); }));
+all("form.ek").forEach((f) => (f.onsubmit = async (e) => { e.preventDefault(); if (await send(f, "change_price", "Danke, der neue EK liegt zur Bestätigung.", { item_code: f.dataset.item })) f.classList.remove("on"); }));
+$("#neuform").onsubmit = (e) => { e.preventDefault(); send(e.target, "new_item", "Danke, der Artikel ist eingereicht."); };
+$("#wunsch").onclick = () => { const f = $("#wunschform"); f.hidden = !f.hidden; if (!f.hidden) f.text.focus(); };
+$("#wunschform").onsubmit = (e) => { e.preventDefault(); send(e.target, "wish", "Danke, dein Wunsch ist angekommen."); };
+</script>
+{% endif %}
+</main></body></html>

@@ -161,9 +161,9 @@ def send(delivery_note: str, supplier: str, note: str | None = None, allow_unpai
 		body += "<p><b>{}</b></p>".format(_("Bitte das beigefügte Versandetikett verwenden und den Lieferschein beilegen."))
 	else:
 		body += '<p>{}<br><a href="{}">{}</a></p>'.format(
-			_("Bitte nach dem Versand die Sendungsnummer über diesen Link eintragen (gültig {0} Tage):").format(LINK_DAYS),
+			_("Die Sendungsnummer bitte nach dem Versand hier eintragen, die Rechnung kann auf derselben Seite hochgeladen werden (gültig {0} Tage):").format(LINK_DAYS),
 			make_link(dn.name),
-			_("Sendungsnummer eintragen"),
+			_("Sendungsnummer und Rechnung"),
 		)
 	if note:
 		body += "<p>{}</p>".format(escape_html(note).replace("\n", "<br>"))

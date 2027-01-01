@@ -265,9 +265,9 @@ def send_to_dropship_supplier(
 
 		link = make_link(dn.name)
 		body += "<p>{}<br><a href=\"{}\">{}</a></p>".format(
-			_("Bitte nach dem Versand die Sendungsnummer über diesen Link eintragen (gültig {0} Tage):").format(LINK_DAYS),
+			_("Die Sendungsnummer bitte nach dem Versand hier eintragen, die Rechnung kann auf derselben Seite hochgeladen werden (gültig {0} Tage):").format(LINK_DAYS),
 			link,
-			_("Sendungsnummer eintragen"),
+			_("Sendungsnummer und Rechnung"),
 		)
 	if note:
 		body += "<p>{}</p>".format(frappe.utils.escape_html(note).replace("\n", "<br>"))

@@ -1,0 +1,169 @@
+{
+ "actions": [],
+ "autoname": "format:LM-{YYYY}-{####}",
+ "creation": "2027-01-01 19:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "Meldung eines Lieferanten über seine Seite (/lieferant): neuer EK, neuer Artikel oder Wunsch. Wirkt erst nach »Übernehmen«.",
+ "field_order": [
+  "supplier",
+  "art",
+  "status",
+  "col1",
+  "item",
+  "titel",
+  "antwort",
+  "sec_ek",
+  "alter_ek",
+  "neuer_ek",
+  "col2",
+  "gueltig_ab",
+  "gewicht",
+  "sec_text",
+  "beschreibung",
+  "eingereicht_von"
+ ],
+ "fields": [
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Lieferant",
+   "options": "Supplier",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "art",
+   "fieldtype": "Select",
+   "label": "Art",
+   "options": "EK-Änderung\nNeuer Artikel\nFunktionswunsch",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Offen\nÜbernommen\nAbgelehnt",
+   "default": "Offen",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "col1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "label": "Artikel",
+   "options": "Item",
+   "depends_on": "eval:doc.art!='Funktionswunsch'"
+  },
+  {
+   "fieldname": "titel",
+   "fieldtype": "Data",
+   "label": "Titel",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "antwort",
+   "fieldtype": "Small Text",
+   "label": "Antwort an den Lieferanten",
+   "description": "Sieht der Lieferant auf seiner Seite."
+  },
+  {
+   "fieldname": "sec_ek",
+   "fieldtype": "Section Break",
+   "label": "Preis",
+   "depends_on": "eval:doc.art!='Funktionswunsch'"
+  },
+  {
+   "fieldname": "alter_ek",
+   "fieldtype": "Currency",
+   "label": "Bisheriger EK (netto)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "neuer_ek",
+   "fieldtype": "Currency",
+   "label": "Neuer EK (netto)"
+  },
+  {
+   "fieldname": "col2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gueltig_ab",
+   "fieldtype": "Date",
+   "label": "Gültig ab"
+  },
+  {
+   "fieldname": "gewicht",
+   "fieldtype": "Float",
+   "label": "Gewicht (kg)",
+   "precision": "3"
+  },
+  {
+   "fieldname": "sec_text",
+   "fieldtype": "Section Break",
+   "label": "Beschreibung"
+  },
+  {
+   "fieldname": "beschreibung",
+   "fieldtype": "Text",
+   "label": "Beschreibung"
+  },
+  {
+   "fieldname": "eingereicht_von",
+   "fieldtype": "Data",
+   "label": "Eingereicht von",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2027-01-01 19:00:00",
+ "modified_by": "Administrator",
+ "module": "Versand Integration",
+ "name": "Lieferantenmeldung",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Purchase Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "title": "Offen",
+   "color": "Orange"
+  },
+  {
+   "title": "Übernommen",
+   "color": "Green"
+  },
+  {
+   "title": "Abgelehnt",
+   "color": "Gray"
+  }
+ ],
+ "title_field": "titel",
+ "track_changes": 1
+}

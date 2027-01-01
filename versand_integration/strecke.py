@@ -83,6 +83,82 @@ def check_link(delivery_note: str, expires, signature: str) -> str | None:
 	return None
 
 
+def valid_link(delivery_note: str, expires, signature: str) -> bool:
+	"""Link echt, nicht abgelaufen, Lieferschein gebucht. Anders als ``check_link`` auch nach der Sendungsnummer."""
+	try:
+		expires = int(expires)
+	except (TypeError, ValueError):
+		return False
+	return bool(
+		delivery_note
+		and hmac.compare_digest(_signature(delivery_note, expires), signature or "")
+		and expires >= time.time()
+		and frappe.db.get_value("Delivery Note", delivery_note, "docstatus") == 1
+	)
+
+
+INVOICE_PREFIX = "Lieferantenrechnung"
+MAX_INVOICES = 3
+MAX_INVOICE_BYTES = 10 * 1024 * 1024
+
+
+def invoice_extension(data: bytes) -> str | None:
+	"""pdf oder xml (E-Rechnung) am Inhalt erkannt, nicht am Dateinamen."""
+	if data[:5] == b"%PDF-":
+		return "pdf"
+	head = data[:4000].lstrip(b"\xef\xbb\xbf \r\n\t")
+	if head.startswith(b"<?xml") and (b"CrossIndustryInvoice" in head or b"urn:oasis:names:specification:ubl" in head):
+		return "xml"
+	return None
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=3600)
+def upload_invoice(dn: str, exp: str, sig: str):
+	"""Rechnung des Lieferanten zum Lieferschein, über denselben Link wie die Sendungsnummer."""
+	if not valid_link(dn, exp, sig):
+		frappe.throw(_("Der Link ist ungültig oder abgelaufen. Bitte die Rechnung per E-Mail schicken."))
+	upload = frappe.request.files.get("rechnung")
+	data = upload.stream.read(MAX_INVOICE_BYTES + 1) if upload else b""
+	if len(data) > MAX_INVOICE_BYTES:
+		frappe.throw(_("Die Datei darf höchstens 10 MB groß sein."))
+	extension = invoice_extension(data)
+	if not extension:
+		frappe.throw(_("Bitte die Rechnung als PDF oder E-Rechnung (XML) hochladen."))
+	frappe.db.get_value("Delivery Note", dn, "name", for_update=True)
+	count = frappe.db.count(
+		"File",
+		{"attached_to_doctype": "Delivery Note", "attached_to_name": dn, "file_name": ["like", f"{INVOICE_PREFIX}%"]},
+	)
+	if count >= MAX_INVOICES:
+		frappe.throw(_("Zu diesem Lieferschein sind schon Rechnungen hochgeladen. Bitte per E-Mail schicken."))
+	file = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"{INVOICE_PREFIX} {dn}-{count + 1}.{extension}",
+			"attached_to_doctype": "Delivery Note",
+			"attached_to_name": dn,
+			"is_private": 1,
+			"content": data,
+		}
+	)
+	file.flags.ignore_permissions = True
+	file.insert()
+	frappe.get_doc("Delivery Note", dn).add_comment("Info", _("Rechnung vom Lieferanten hochgeladen: {0}").format(file.file_name))
+	for user in _notify_users(frappe.get_single("Versand Integration Settings")):
+		frappe.get_doc(
+			{
+				"doctype": "Notification Log",
+				"subject": _("Lieferantenrechnung zu {0} hochgeladen").format(dn),
+				"for_user": user.name,
+				"type": "Alert",
+				"document_type": "Delivery Note",
+				"document_name": dn,
+			}
+		).insert(ignore_permissions=True)
+	return {"ok": True}
+
+
 def get_summary(delivery_note: str) -> dict:
 	"""Was der Lieferant zur Zuordnung sieht: Lieferschein, Bestellung, Artikel, Empfänger (Name, Ort)."""
 	dn = frappe.get_doc("Delivery Note", delivery_note)

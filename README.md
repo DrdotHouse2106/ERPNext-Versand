@@ -251,6 +251,10 @@ Ist der Shop-Auftrag noch nicht bezahlt (`shopware_payment_status` ≠ `Paid`), 
 
 Die Artikel brauchen »Negativen Bestand zulassen«, weil das Dropshipping-Lager keinen Bestand führt.
 
+**Lieferantenseite** `/lieferant` (mit Anmeldung): Bestand und EK der eigenen Artikel, neuen EK oder neuen Artikel mit Fotos einreichen, Lieferschein und Etikett der eigenen Sendungen laden, fehlende Funktion melden. Zugang: Website-Benutzer anlegen und am Lieferanten unter *Portal Users* eintragen. Einreichungen landen als **Lieferantenmeldung** und gelten erst nach **Übernehmen**. Für ein eigenes Druckprogramm gibt es mit dem API-Schlüssel dieses Benutzers `GET /api/method/versand_integration.lieferant.get_shipments` und `…lieferant.download?delivery_note=…&was=lieferschein|etikett`.
+
+Über den Link in der Mail trägt der Lieferant die Sendungsnummer ein und lädt dort auch seine Rechnung hoch (PDF oder XML, hängt am Lieferschein).
+
 Hat der Kunde der Weitergabe von E-Mail und Telefon widersprochen (`ecommerce_carrier_data_optout` am Lieferschein, gesetzt von ecommerce_integrations), lässt die Versandsendung beides weg.
 
 ## Installation

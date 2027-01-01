@@ -30,10 +30,37 @@
 	</form>
 	<p id="sn-result"></p>
 {% endif %}
+{% if invoice %}
+	<hr>
+	<h4>Rechnung hochladen</h4>
+	<form id="re-form">
+		<div class="form-group"><input name="rechnung" type="file" class="form-control" accept="application/pdf,.xml,text/xml" required></div>
+		<p class="text-muted small">PDF oder E-Rechnung (XML). Das geht auch später noch über diesen Link.</p>
+		<button class="btn btn-default" type="submit">Rechnung senden</button>
+	</form>
+	<p id="re-result"></p>
+{% endif %}
 </div>
 {% endblock %}
 
 {% block script %}
+{% if invoice %}
+<script>
+document.getElementById("re-form").addEventListener("submit", function (e) {
+	e.preventDefault();
+	const form = e.target, out = document.getElementById("re-result"), body = new FormData(form), button = form.querySelector("button");
+	body.set("dn", {{ link.dn|tojson }}); body.set("exp", {{ link.exp|tojson }}); body.set("sig", {{ link.sig|tojson }});
+	button.disabled = true;
+	fetch("/api/method/versand_integration.strecke.upload_invoice", {method: "POST", body: body, headers: {"Accept": "application/json"}})
+		.then(r => r.json().catch(() => ({})).then(d => {
+			if (r.ok) { form.remove(); out.className = "alert alert-success"; out.textContent = "Vielen Dank, die Rechnung ist angekommen."; return; }
+			let msg = "Das hat nicht geklappt.";
+			try { msg = JSON.parse(JSON.parse(d._server_messages)[0]).message; } catch (err) {}
+			out.className = "alert alert-danger"; out.textContent = msg; button.disabled = false;
+		}));
+});
+</script>
+{% endif %}
 {% if not error %}
 <script>
 document.getElementById("sn-form").addEventListener("submit", function (e) {
