@@ -435,14 +435,21 @@ class Versandsendung(Document):
 			self.delivery_note,
 			{
 				"vi_versandsendung": self.name,
-				"vi_sendungsnummer": self.shipment_number,
+				"vi_sendungsnummer": self._trackable_number(),
 				"vi_tracking_url": self.tracking_url,
 			},
 			update_modified=False,
 		)
 
+	def _trackable_number(self) -> str | None:
+		"""Nummer, mit der der Kunde die Sendung verfolgen kann. Bei der Deutschen Post ist
+		``shipment_number`` nur die Nummer der Marke; die hilft dem Kunden nicht weiter."""
+		if self.carrier == "Deutsche Post":
+			return self.tracking_number or None
+		return self.shipment_number
+
 	def _release_shop_mail(self):
-		"""Die Versandmail des Shops wartet auf die Sendungsnummer: jetzt senden
+		"""Die Versandmail des Shops wartet auf das Etikett: jetzt senden, auch ohne Sendungsnummer
 		(nur mit ecommerce_integrations, das auch die Nummer an den Shop meldet)."""
 		if self.delivery_note and self.shipment_number and "ecommerce_integrations" in frappe.get_installed_apps():
 			frappe.enqueue(

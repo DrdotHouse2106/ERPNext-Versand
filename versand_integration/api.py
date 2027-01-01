@@ -2,7 +2,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 # Obergrenze für die Wochen-Sammelbuchung. Jeder Tag erzeugt einen echten
 # Carrier-Auftrag (Kosten, bei Deutsche Post eine Portokasse-Abbuchung) -
@@ -13,11 +13,19 @@ MAX_WEEK_SHIPMENTS = 10
 
 @frappe.whitelist()
 def create_shipment_from_delivery_note(
-	delivery_note: str, create_label: int = 1, carrier: str = "DHL", versandabsender: str | None = None
+	delivery_note: str,
+	create_label: int = 1,
+	carrier: str = "DHL",
+	versandabsender: str | None = None,
+	product: str | None = None,
+	weight: float | None = None,
+	gogreen_plus: int = 0,
+	print_label: int = 0,
 ):
 	"""Erzeugt (oder findet) eine Versandsendung zum Lieferschein und – optional –
-	direkt das Versandetikett.
+	direkt das Versandetikett, auf Wunsch gleich mit Druckauftrag.
 
+	``product`` ist je Carrier das DHL-/DPD-Produkt bzw. der Produktcode der Internetmarke.
 	Aufruf vom Button »Versandetikett erstellen« im Lieferschein.
 	"""
 	if not frappe.has_permission("Delivery Note", "read", doc=delivery_note):
@@ -50,6 +58,11 @@ def create_shipment_from_delivery_note(
 		doc.carrier = carrier or "DHL"
 		if versandabsender:
 			doc.versandabsender = versandabsender
+		_set_product(doc, product)
+		if flt(weight) > 0:
+			doc.total_weight = flt(weight)
+		if doc.carrier == "DHL" and cint(gogreen_plus):
+			doc.service_gogreen_plus = 1
 		doc.insert()
 
 	# doc.create_label() prueft selbst nochmal Schreibrecht (siehe
@@ -57,6 +70,8 @@ def create_shipment_from_delivery_note(
 	# existierende Sendung eines anderen Nutzers sein kann.
 	if cint(create_label) and doc.status != "Etikett erstellt":
 		doc.create_label()
+		if cint(print_label):
+			_print_label(doc)
 
 	return {
 		"name": doc.name,
@@ -64,6 +79,70 @@ def create_shipment_from_delivery_note(
 		"shipment_number": doc.shipment_number,
 		"tracking_url": doc.tracking_url,
 		"label_file": doc.label_file,
+	}
+
+
+def _set_product(doc, product: str | None):
+	if not product:
+		return
+	if doc.carrier == "DPD":
+		doc.dpd_product = product
+	elif doc.carrier == "Deutsche Post":
+		doc.dp_product_code = product
+		# Ohne festen Betrag nähme die Internetmarke den Standardbetrag aus den Settings
+		doc.dp_franking_cent = frappe.db.get_value("Deutsche Post Produkt", product, "price_cent")
+	else:
+		doc.product = product
+
+
+def _print_label(doc):
+	"""Etikett an den Druckdienst geben (DocType »Druckauftrag«, falls vorhanden). Ein Fehler hier darf das
+	schon gekaufte Etikett nicht zurückrollen."""
+	printer = frappe.db.get_single_value("Versand Integration Settings", "label_drucker")
+	if not (printer and doc.label_file and frappe.db.exists("DocType", "Druckauftrag")):
+		return
+	frappe.db.savepoint("etikett_druck")
+	try:
+		frappe.get_doc(
+			{
+				"doctype": "Druckauftrag",
+				"drucker": printer,
+				"status": "Neu",
+				"anzahl": 1,
+				"referenz_doctype": doc.doctype,
+				"referenz_name": doc.name,
+				"datei": doc.label_file,
+			}
+		).insert()
+		frappe.msgprint(_("Etikett an Drucker »{0}« gesendet.").format(printer), alert=True, indicator="green")
+	except Exception:  # noqa: BLE001 - Drucken ist Beiwerk, das Etikett ist schon bezahlt
+		frappe.db.rollback(save_point="etikett_druck")
+		frappe.log_error(title=f"Etikettendruck {doc.name}", message=frappe.get_traceback())
+		frappe.msgprint(_("Etikett erstellt, aber nicht gedruckt. Bitte von Hand drucken."), indicator="orange")
+
+
+@frappe.whitelist()
+def get_label_options():
+	"""Auswahl für den Dialog »Versandetikett erstellen«."""
+	frappe.has_permission("Versandsendung", "create", throw=True)
+	from versand_integration.carriers.dhl.constants import LABELS as DHL_LABELS
+	from versand_integration.carriers.dpd.constants import LABELS as DPD_LABELS
+
+	return {
+		"DHL": [{"value": x, "label": x} for x in DHL_LABELS],
+		"DPD": [{"value": x, "label": x} for x in DPD_LABELS],
+		"Deutsche Post": [
+			{"value": p.name, "label": "{} – {} €".format(p.title, f"{(p.price_cent or 0) / 100:.2f}".replace(".", ","))}
+			for p in frappe.get_all(
+				"Deutsche Post Produkt", filters={"disabled": 0}, fields=["name", "title", "price_cent"], order_by="price_cent asc"
+			)
+		],
+		"defaults": {
+			"DHL": frappe.db.get_single_value("DHL Settings", "default_product"),
+			"DPD": frappe.db.get_single_value("DPD Settings", "default_product"),
+			"Deutsche Post": frappe.db.get_single_value("Deutsche Post Settings", "default_product_code"),
+		},
+		"printer": frappe.db.get_single_value("Versand Integration Settings", "label_drucker"),
 	}
 
 

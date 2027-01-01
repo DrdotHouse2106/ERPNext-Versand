@@ -84,7 +84,26 @@ async function send_to_supplier(frm, email) {
 	d.show();
 }
 
-function choose_carrier_and_create(frm) {
+// Vorschlag aus der Versandart des Auftrags, z. B. »DPD Paket«, »DHL Kleinpaket«, »Warenpost«
+function suggest_shipping(frm, country) {
+	const method = (frm.doc.shopware_shipping_method || "").toLowerCase();
+	const abroad = country && country !== "Germany";
+	if (method.includes("dpd")) return { carrier: "DPD" };
+	if (!abroad && /warenpost|warensendung|brief/.test(method)) return { carrier: "Deutsche Post" };
+	if (abroad) return { carrier: "DHL", product: "DHL Paket International" };
+	if (method.includes("kleinpaket")) return { carrier: "DHL", product: "DHL Kleinpaket (national)" };
+	if (method.includes("dhl")) return { carrier: "DHL", product: "DHL Paket (national)" };
+	return { carrier: "DHL" };
+}
+
+async function choose_carrier_and_create(frm) {
+	const addr = frm.doc.shipping_address_name || frm.doc.customer_address;
+	const [opts, country] = await Promise.all([
+		frappe.xcall("versand_integration.api.get_label_options"),
+		addr ? frappe.db.get_value("Address", addr, "country").then((r) => r.message?.country) : null,
+	]);
+	const suggestion = suggest_shipping(frm, country);
+
 	const d = new frappe.ui.Dialog({
 		title: __("Versandetikett erstellen"),
 		fields: [
@@ -93,8 +112,38 @@ function choose_carrier_and_create(frm) {
 				label: __("Carrier"),
 				fieldtype: "Select",
 				options: ["DHL", "DPD", "Deutsche Post"],
-				default: "DHL",
+				default: suggestion.carrier,
 				reqd: 1,
+				description: frm.doc.shopware_shipping_method
+					? __("Versandart im Auftrag: {0}", [frappe.utils.escape_html(frm.doc.shopware_shipping_method)])
+					: "",
+				onchange: () => set_products(),
+			},
+			{ fieldname: "product", label: __("Produkt"), fieldtype: "Select", reqd: 1, onchange: () => toggle_gogreen() },
+			{
+				fieldname: "weight",
+				label: __("Gewicht (kg)"),
+				fieldtype: "Float",
+				precision: 3,
+				default: frm.doc.total_net_weight || "",
+				depends_on: "eval:doc.carrier != 'Deutsche Post'",
+				mandatory_depends_on: "eval:doc.carrier != 'Deutsche Post'",
+				description: __("Mit Verpackung."),
+			},
+			{
+				fieldname: "gogreen_plus",
+				label: __("GoGreen Plus"),
+				fieldtype: "Check",
+				depends_on: "eval:doc.carrier == 'DHL'",
+				description: __("Anhaken, wenn DHL es laut Vertrag automatisch dazubucht, sonst kommt eine Warnung."),
+			},
+			{
+				fieldname: "print_label",
+				label: __("Etikett direkt drucken"),
+				fieldtype: "Check",
+				default: opts.printer ? 1 : 0,
+				hidden: opts.printer ? 0 : 1,
+				description: opts.printer ? __("Drucker: {0}", [frappe.utils.escape_html(opts.printer)]) : "",
 			},
 			{
 				fieldname: "versandabsender",
@@ -107,13 +156,10 @@ function choose_carrier_and_create(frm) {
 			{
 				fieldname: "hint",
 				fieldtype: "HTML",
-				options:
-					`<p class="text-muted small">${__(
-						"Empfänger, Gewicht und Produkt können danach an der Versandsendung angepasst werden."
-					)}</p>`,
+				options: `<p class="text-muted small">${__("Mit »Kaufen« wird das Etikett sofort kostenpflichtig erstellt.")}</p>`,
 			},
 		],
-		primary_action_label: __("Erstellen"),
+		primary_action_label: __("Kaufen"),
 		primary_action(values) {
 			d.hide();
 			frappe.call({
@@ -123,6 +169,10 @@ function choose_carrier_and_create(frm) {
 					create_label: 1,
 					carrier: values.carrier,
 					versandabsender: values.versandabsender || null,
+					product: values.product,
+					weight: values.weight || null,
+					gogreen_plus: values.gogreen_plus || 0,
+					print_label: values.print_label || 0,
 				},
 				freeze: true,
 				freeze_message: __("Versandetikett wird bei {0} erstellt …", [values.carrier]),
@@ -138,11 +188,24 @@ function choose_carrier_and_create(frm) {
 						indicator: res.status === "Etikett erstellt" ? "green" : "orange",
 					});
 					frm.reload_doc();
-					if (res.label_file) vi_safe_open(res.label_file);
-					else frappe.set_route("Form", "Versandsendung", res.name);
+					if (res.label_file) {
+						if (!values.print_label) vi_safe_open(res.label_file);
+					} else frappe.set_route("Form", "Versandsendung", res.name);
 				},
 			});
 		},
 	});
+
+	function toggle_gogreen() {
+		d.set_value("gogreen_plus", d.get_value("product") === "DHL Paket (national)" ? 1 : 0);
+	}
+	function set_products() {
+		const carrier = d.get_value("carrier");
+		const list = opts[carrier] || [];
+		d.set_df_property("product", "options", list);
+		const wanted = (carrier === suggestion.carrier && suggestion.product) || opts.defaults[carrier];
+		d.set_value("product", list.some((o) => o.value === wanted) ? wanted : list[0]?.value).then(toggle_gogreen);
+	}
 	d.show();
+	set_products();
 }
