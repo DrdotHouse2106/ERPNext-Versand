@@ -132,7 +132,7 @@ def get_suppliers(delivery_note: str) -> list[dict]:
 @frappe.whitelist()
 def send(delivery_note: str, supplier: str, note: str | None = None, allow_unpaid: int = 0) -> dict:
 	"""Lieferschein und vorhandenes Etikett an den Lieferanten. Ohne Etikett mit Link für die Sendungsnummer."""
-	from versand_integration.strecke import LINK_DAYS, make_link
+	from versand_integration.strecke import LINK_DAYS, mail_closing, mail_intro, mail_sender, make_link
 	from versand_integration.strecke_auto import unpaid_orders
 
 	settings = _settings()
@@ -154,7 +154,7 @@ def send(delivery_note: str, supplier: str, note: str | None = None, allow_unpai
 			"Delivery Note", dn.name, file_name=f"Lieferschein {dn.name}", print_format=settings.strecke_print_format
 		)
 	]
-	body = "<p>{}</p>".format(_("Hallo,<br><br>bitte die Ware laut beigefügtem Lieferschein {0} verschicken.").format(dn.name))
+	body = mail_intro(row.mail_text, dn)
 	if label_url:
 		label = frappe.get_doc("File", {"file_url": label_url})
 		attachments.append({"fname": f"Versandetikett {dn.name}.pdf", "fcontent": label.get_content()})
@@ -167,12 +167,13 @@ def send(delivery_note: str, supplier: str, note: str | None = None, allow_unpai
 		)
 	if note:
 		body += "<p>{}</p>".format(escape_html(note).replace("\n", "<br>"))
-	body += "<p>{}</p>".format(_("Vielen Dank!"))
+	body += mail_closing(row.mail_text, dn)
 
 	frappe.sendmail(
 		recipients=[row.email],
 		subject=_("Bitte verschicken: Lieferschein {0}").format(dn.name),
 		message=body,
+		sender=mail_sender(dn),
 		attachments=attachments,
 		reference_doctype="Delivery Note",
 		reference_name=dn.name,

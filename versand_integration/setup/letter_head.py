@@ -2,9 +2,11 @@ import frappe
 
 
 def set_letter_head_from_absender(doc, method=None):
-	"""Setzt den Briefkopf aus dem Versandabsender/der Marke – nur wenn noch keiner gewählt ist."""
+	"""Setzt den Briefkopf aus dem Versandabsender/der Marke. Ein von Hand gewählter bleibt, der
+	Standard-Briefkopf nicht: Den trägt ERPNext selbst ein, bevor die Marke bekannt ist."""
 	absender = doc.get("vi_versandabsender")
-	if not absender or doc.get("letter_head"):
+	current = doc.get("letter_head")
+	if not absender or (current and not frappe.db.get_value("Letter Head", current, "is_default")):
 		return
 	letter_head = frappe.db.get_value("Versandabsender", absender, "letter_head")
 	if letter_head:

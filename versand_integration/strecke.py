@@ -36,6 +36,30 @@ SENT_MARKER = "An Lieferant zum Versand gesendet"
 REMINDED_MARKER = "Hinweis: Lieferant hat noch keine Sendungsnummer eingetragen."
 
 
+def mail_intro(text: str | None, dn) -> str:
+	"""Anrede und Bitte an den Lieferanten als HTML, eigener Text oder Standard."""
+	if not (text or "").strip():
+		return "<p>{}</p>".format(_("Hallo,<br><br>bitte die Ware laut beigefügtem Lieferschein {0} verschicken.").format(dn.name))
+	orders = ", ".join(sorted({i.against_sales_order for i in dn.items if i.against_sales_order}))
+	text = text.strip().replace("{lieferschein}", dn.name).replace("{auftrag}", orders)
+	return "<p>{}</p>".format(escape_html(text).replace("\n", "<br>"))
+
+
+def mail_closing(text: str | None, dn) -> str:
+	if not (text or "").strip():
+		return "<p>{}</p>".format(_("Vielen Dank!"))
+	name = frappe.db.get_value("Versandabsender", dn.get("vi_versandabsender"), "name2") if dn.get("vi_versandabsender") else None
+	return "<p>{}{}</p>".format(_("Viele Grüße"), f"<br>{escape_html(name)}" if name else "")
+
+
+def mail_sender(dn) -> str | None:
+	"""Absenderadresse der Marke, wenn es dafür ein ausgehendes E-Mail-Konto gibt."""
+	address = frappe.db.get_value("Versandabsender", dn.get("vi_versandabsender"), "email") if dn.get("vi_versandabsender") else None
+	if address and frappe.db.exists("Email Account", {"email_id": address, "enable_outgoing": 1, "awaiting_password": 0}):
+		return address
+	return None
+
+
 def make_link(delivery_note: str) -> str:
 	expires = int(time.time()) + LINK_DAYS * 86400
 	query = urlencode({"dn": delivery_note, "exp": expires, "sig": _signature(delivery_note, expires)})

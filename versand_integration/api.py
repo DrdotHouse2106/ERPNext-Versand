@@ -232,6 +232,7 @@ def send_to_dropship_supplier(
 		frappe.throw(_("In den Versand Integration Settings ist keine E-Mail für das Streckengeschäft hinterlegt."))
 	dn = frappe.get_doc("Delivery Note", delivery_note)
 	dn.check_permission("email")
+	from versand_integration.strecke import mail_closing, mail_intro, mail_sender
 	from versand_integration.strecke_auto import unpaid_orders
 
 	unpaid = unpaid_orders(dn)
@@ -256,7 +257,7 @@ def send_to_dropship_supplier(
 			res.get("shipment_number") or ""
 		)
 
-	body = "<p>{}</p>".format(_("Hallo,<br><br>bitte die Ware laut beigefügtem Lieferschein {0} verschicken.").format(dn.name))
+	body = mail_intro(settings.strecke_text, dn)
 	if label_info:
 		body += f"<p><b>{frappe.utils.escape_html(label_info)}</b></p>"
 	else:
@@ -270,12 +271,13 @@ def send_to_dropship_supplier(
 		)
 	if note:
 		body += "<p>{}</p>".format(frappe.utils.escape_html(note).replace("\n", "<br>"))
-	body += "<p>{}</p>".format(_("Vielen Dank!"))
+	body += mail_closing(settings.strecke_text, dn)
 
 	frappe.sendmail(
 		recipients=[settings.strecke_email],
 		subject=_("Bitte verschicken: Lieferschein {0}").format(dn.name),
 		message=body,
+		sender=mail_sender(dn),
 		attachments=attachments,
 		reference_doctype="Delivery Note",
 		reference_name=dn.name,

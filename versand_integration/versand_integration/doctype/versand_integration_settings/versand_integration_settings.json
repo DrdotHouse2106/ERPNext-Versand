@@ -17,6 +17,7 @@
   "label_drucker",
   "section_strecke",
   "strecke_email",
+  "strecke_text",
   "strecke_versandabsender",
   "column_break_strecke",
   "strecke_carrier",
@@ -105,6 +106,12 @@
    "description": "Leer = Button wird nicht angezeigt."
   },
   {
+   "fieldname": "strecke_text",
+   "fieldtype": "Small Text",
+   "label": "Mailtext an den Lieferanten",
+   "description": "Persönliche Anrede und Bitte, z. B. »Hallo …, kannst du das bitte verschicken?«. Platzhalter: {lieferschein}, {auftrag}. Leer = Standardtext."
+  },
+  {
    "fieldname": "strecke_versandabsender",
    "fieldtype": "Link",
    "options": "Versandabsender",
@@ -176,7 +183,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2027-01-01 15:00:00",
+ "modified": "2027-01-01 18:00:00",
  "modified_by": "Administrator",
  "module": "Versand Integration",
  "name": "Versand Integration Settings",
