@@ -13,7 +13,8 @@ def set_letter_head_from_absender(doc, method=None):
 
 def branding_name(doc):
 	"""Marke eines Belegs für die Shopware-App (Hook ``ecommerce_branding_name``): der
-	Versandabsender des Belegs, sonst der des verknüpften Auftrags. Briefkopf, E-Mail-Absender,
+	Versandabsender des Belegs, sonst der des verknüpften Auftrags, bei Angeboten der des Kunden,
+	sonst (z. B. Bestellungen an Lieferanten) der Standard-Absender. Briefkopf, E-Mail-Absender,
 	Rechnungslayout und Versandlabel kommen so aus derselben Quelle."""
 	absender = doc.get("vi_versandabsender")
 	if absender:
@@ -24,4 +25,10 @@ def branding_name(doc):
 			absender = frappe.db.get_value("Sales Order", so, "vi_versandabsender")
 			if absender:
 				return absender
+	if doc.get("doctype") == "Quotation" and doc.get("quotation_to") == "Customer":
+		absender = frappe.db.get_value("Customer", doc.get("party_name"), "vi_versandabsender")
+		if absender:
+			return absender
+	if doc.get("doctype") in ("Quotation", "Purchase Order") and not doc.get("ecommerce_sales_channel_name"):
+		return frappe.db.get_value("Versandabsender", {"is_default": 1, "disabled": 0}, "name") or ""
 	return ""

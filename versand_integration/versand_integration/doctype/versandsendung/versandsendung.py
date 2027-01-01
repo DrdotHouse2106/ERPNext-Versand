@@ -148,7 +148,10 @@ class Versandsendung(Document):
 		address_name = dn.shipping_address_name or dn.customer_address
 		if address_name and not (self.receiver_street or self.receiver_postal_code):
 			addr = frappe.get_doc("Address", address_name)
-			self.receiver_name = addr.address_title or self.receiver_name
+			# Ein Titel nur aus Ziffern ist die Kundennummer aus einer Datenübernahme, kein Name
+			title = (addr.address_title or "").strip()
+			if title and not title.isdigit():
+				self.receiver_name = title
 			self.receiver_street = self.receiver_street or addr.address_line1
 			self.receiver_address_addition = self.receiver_address_addition or addr.address_line2
 			self.receiver_postal_code = self.receiver_postal_code or addr.pincode
