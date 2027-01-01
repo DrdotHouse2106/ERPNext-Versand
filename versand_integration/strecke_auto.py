@@ -64,7 +64,7 @@ def forward_paid_orders():
 		try:
 			_forward(name, settings)
 			frappe.db.commit()
-		except Exception:
+		except Exception:  # noqa: BLE001 - ein fehlerhafter Auftrag darf die übrigen nicht aufhalten
 			frappe.db.rollback()
 			frappe.log_error(title=f"Strecke: Weiterleitung {name}", message=frappe.get_traceback())
 			_report(name, "Fehler, siehe Error Log", settings)
