@@ -243,6 +243,14 @@ Ist der Shop-Auftrag noch nicht bezahlt (`shopware_payment_status` ≠ `Paid`), 
 
 **Automatisch weiterleiten:** Mit **Bezahlte Shop-Aufträge automatisch weiterleiten** und einem **Lieferanten** bucht ein Job alle 15 Minuten den Lieferschein und schickt die E-Mail. Voraussetzung: Shop-Auftrag bezahlt, Lieferung nach Deutschland, kein Kundenkommentar, nur Ware dieses Lieferanten. Alles andere meldet der Job einmal (Glocke und Kommentar am Auftrag) und lässt es liegen. Standard: aus.
 
+**Dropshipper auf Knopfdruck** (Tabelle in den Settings, je Lieferant E-Mail, Etikett-Vorschlag, Telegram-Chat):
+
+1. Am Auftrag **Dropshipper verschickt**: bucht einen Lieferschein nur mit den Artikeln dieses Lieferanten aus dem Dropshipping-Lager. Der Rest bleibt offen.
+2. Am Lieferschein **Versandetikett erstellen**: Carrier und Produkt sind vorbelegt, gedruckt wird nicht.
+3. **An … senden**: Lieferschein und Etikett per E-Mail, mit Chat-ID und Bot-Token zusätzlich als zwei PDF-Dateien an Telegram.
+
+Die Artikel brauchen »Negativen Bestand zulassen«, weil das Dropshipping-Lager keinen Bestand führt.
+
 Hat der Kunde der Weitergabe von E-Mail und Telefon widersprochen (`ecommerce_carrier_data_optout` am Lieferschein, gesetzt von ecommerce_integrations), lässt die Versandsendung beides weg.
 
 ## Installation

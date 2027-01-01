@@ -107,12 +107,15 @@ def create_delivery_note(sales_order: str, supplier: str, allow_unpaid: int = 0)
 
 @frappe.whitelist()
 def get_suppliers(delivery_note: str) -> list[dict]:
-	"""Dropshipper zu den Artikeln eines Lieferscheins, mit Vorschlag fürs Etikett."""
+	"""Dropshipper eines Lieferscheins, mit Vorschlag fürs Etikett. Es zählen nur Artikel aus dem
+	Dropshipping-Lager: Dieselben Artikel aus dem eigenen Lager verschicken wir selbst."""
 	dn = frappe.get_doc("Delivery Note", delivery_note)
 	dn.check_permission("read")
+	settings = _settings()
+	codes = [i.item_code for i in dn.items if settings.dropship_warehouse and i.warehouse == settings.dropship_warehouse]
 	out = []
-	for row in _settings().dropshipper or []:
-		if _supplier_items([i.item_code for i in dn.items], row.supplier):
+	for row in settings.dropshipper or []:
+		if _supplier_items(codes, row.supplier):
 			out.append(
 				{
 					"supplier": row.supplier,
