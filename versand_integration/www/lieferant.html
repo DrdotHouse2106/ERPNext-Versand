@@ -14,7 +14,7 @@ button { font: inherit; cursor: pointer; border: 1px solid var(--line); backgrou
 input, textarea { width: 100%; padding: 11px 13px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; } label { display: block; margin: 12px 0 4px; font-size: 14px; color: var(--mut); }
 ul { list-style: none; margin: 12px 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; } li { padding: 12px 14px; border-bottom: 1px solid var(--line); } li:last-child { border: 0; }
 .row { display: flex; gap: 12px; justify-content: space-between; align-items: center; } .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .num b { font-size: 19px; } .leer b { color: var(--warn); }
-.ek { display: none; gap: 8px; margin-top: 10px; } .ek.on { display: flex; flex-wrap: wrap; } .ek input { flex: 1 1 130px; width: auto; } .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 16px 16px; }
+.drei { display: flex; gap: 8px; } .drei input { min-width: 0; } .ek { display: none; gap: 8px; margin-top: 10px; } .ek.on { display: flex; flex-wrap: wrap; } .ek input { flex: 1 1 130px; width: auto; } .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 16px 16px; }
 section { display: none; } section.on { display: block; } #msg { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 520px; margin: auto; padding: 12px 16px; border-radius: 10px; color: #fff; display: none; }
 .pill { font-size: 13px; padding: 2px 9px; border-radius: 20px; border: 1px solid var(--line); } footer { margin-top: 30px; text-align: center; }
 </style>
@@ -27,15 +27,19 @@ section { display: none; } section.on { display: block; } #msg { position: fixed
 
 <section id="bestand" class="on">
 <input id="q" type="search" placeholder="Nummer oder Name suchen" autocomplete="off">
-<ul>{% for r in data["rows"] %}<li class="{{ "" if r.available else "leer" }}" data-s="{{ (r.item_code ~ " " ~ r.item_name) | lower | e }}"><div class="row"><div><strong>{{ r.item_code | e }}</strong><br><span class="mut">{{ r.item_name | e }}</span></div>
+{% set offen = data["rows"] | selectattr("masse_fehlt") | list | length %}{% if offen %}<p><label><input id="nurfehlt" type="checkbox" style="width:auto"> Nur Artikel ohne Gewicht oder Maße ({{ offen }})</label></p>{% endif %}
+<ul>{% for r in data["rows"] %}<li data-fehlt="{{ 1 if r.masse_fehlt else 0 }}" class="{{ "" if r.available else "leer" }}" data-s="{{ (r.item_code ~ " " ~ r.item_name) | lower | e }}"><div class="row"><div><strong>{{ r.item_code | e }}</strong><br><span class="mut">{{ r.item_name | e }}</span></div>
 <div class="num"><b>{{ "%g" | format(r.available) }}</b> Stk<br><button class="ekb">EK {% if r.ek %}{{ ("%.2f" | format(r.ek)).replace(".", ",") }} €{% else %}fehlt{% endif %}</button></div></div>
-<form class="ek" data-item="{{ r.item_code | e }}"><input name="ek" inputmode="decimal" placeholder="Neuer EK netto" required><input name="gueltig_ab" type="date" title="Gültig ab"><button class="main">Senden</button></form></li>{% endfor %}</ul>
-<p class="mut">Ein neuer EK gilt erst, wenn er bestätigt ist.</p>
+<div class="mut">{% if r.masse.gewicht %}{{ ("%g" | format(r.masse.gewicht)).replace(".", ",") }} g {% endif %}{% if r.masse.item_length and r.masse.item_width and r.masse.item_height %}{{ ("%g × %g × %g" | format(r.masse.item_length, r.masse.item_width, r.masse.item_height)).replace(".", ",") }} cm{% endif %}</div>
+{% if r.masse_fehlt %}<button class="mab">Gewicht und Maße nachtragen</button>
+<form class="ek masse" data-item="{{ r.item_code | e }}">{% for f, l in [("gewicht", "Gewicht in g"), ("item_length", "Länge in cm"), ("item_width", "Breite in cm"), ("item_height", "Höhe in cm")] %}{% if f in r.masse and not r.masse[f] %}<input name="{{ f }}" inputmode="decimal" placeholder="{{ l }}" aria-label="{{ l }}">{% endif %}{% endfor %}<button class="main">Speichern</button></form>{% endif %}
+<form class="ek preis" data-item="{{ r.item_code | e }}"><input name="ek" inputmode="decimal" placeholder="Neuer EK netto" required><input name="gueltig_ab" type="date" title="Gültig ab"><button class="main">Senden</button></form></li>{% endfor %}</ul>
+<p class="mut">Ein neuer EK gilt erst, wenn er bestätigt ist. Gewicht und Maße bitte einmal mit Verpackung angeben, sie werden sofort übernommen.</p>
 </section>
 
 <section id="neu"><form class="card" id="neuform">
 <label>Titel</label><input name="titel" required maxlength="140"><label>EK netto in €</label><input name="ek" inputmode="decimal" required>
-<label>Gewicht in kg</label><input name="gewicht" inputmode="decimal" placeholder="z. B. 0,05"><label>Beschreibung (Maße, Material, Farben, wofür)</label><textarea name="beschreibung" rows="5"></textarea>
+<label>Gewicht in Gramm, mit Verpackung</label><input name="gewicht" inputmode="decimal" placeholder="z. B. 50"><label>Länge × Breite × Höhe in cm</label><div class="drei"><input name="laenge" inputmode="decimal" placeholder="Länge"><input name="breite" inputmode="decimal" placeholder="Breite"><input name="hoehe" inputmode="decimal" placeholder="Höhe"></div><label>Beschreibung (Maße, Material, Farben, wofür)</label><textarea name="beschreibung" rows="5"></textarea>
 <label>Fotos (höchstens 8)</label><input name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><p><button class="main">Artikel einreichen</button></p></form></section>
 
 <section id="versand"><ul>{% for s in data.shipments %}<li class="row"><div><strong>{{ s.name | e }}</strong><br><span class="mut">{{ frappe.utils.formatdate(s.posting_date, "dd.MM.yyyy") }} · {{ s.customer_name | e }}</span></div>
@@ -58,9 +62,22 @@ async function send(form, method, done, extra) {
 	} catch (e) { msg("Keine Verbindung.", false); } finally { b.disabled = false; }
 }
 all("nav button").forEach((b) => (b.onclick = () => { all("nav button, section").forEach((x) => x.classList.remove("on")); b.classList.add("on"); $("#" + b.dataset.tab).classList.add("on"); }));
-$("#q").oninput = (e) => all("#bestand li").forEach((l) => (l.style.display = l.dataset.s.includes(e.target.value.toLowerCase()) ? "" : "none"));
-all(".ekb").forEach((b) => (b.onclick = () => { const f = b.closest("li").querySelector("form"); f.classList.toggle("on"); if (f.classList.contains("on")) f.ek.focus(); }));
-all("form.ek").forEach((f) => (f.onsubmit = async (e) => { e.preventDefault(); if (await send(f, "change_price", "Danke, der neue EK liegt zur Bestätigung.", { item_code: f.dataset.item })) f.classList.remove("on"); }));
+const nur = $("#nurfehlt");
+function filtern() { const q = $("#q").value.toLowerCase(); all("#bestand li").forEach((l) => (l.style.display = l.dataset.s.includes(q) && (!nur || !nur.checked || l.dataset.fehlt === "1") ? "" : "none")); }
+$("#q").oninput = filtern; if (nur) nur.onchange = filtern;
+function auf(b, art) { const f = b.closest("li").querySelector("form." + art); f.classList.toggle("on"); if (f.classList.contains("on")) f.querySelector("input").focus(); }
+all(".ekb").forEach((b) => (b.onclick = () => auf(b, "preis")));
+all(".mab").forEach((b) => (b.onclick = () => auf(b, "masse")));
+all("form.masse").forEach((f) => (f.onsubmit = async (e) => {
+	e.preventDefault(); const li = f.closest("li"), felder = [...f.querySelectorAll("input")], da = felder.filter((i) => i.value.trim());
+	if (!da.length) return msg("Bitte mindestens einen Wert eintragen.", false);
+	const text = da.map((i) => i.placeholder.replace(" in ", " " + i.value.trim() + " ")).join(", ");
+	if (!confirm(f.dataset.item + ": " + text + ". Stimmt das?")) return;
+	if (!(await send(f, "set_measures", "Gespeichert, danke.", { item_code: f.dataset.item }))) return;
+	li.querySelector("div.mut").append(" " + text); da.forEach((i) => i.remove());
+	if (!f.querySelector("input")) { li.dataset.fehlt = "0"; li.querySelector(".mab").remove(); f.remove(); filtern(); }
+}));
+all("form.preis").forEach((f) => (f.onsubmit = async (e) => { e.preventDefault(); if (await send(f, "change_price", "Danke, der neue EK liegt zur Bestätigung.", { item_code: f.dataset.item })) f.classList.remove("on"); }));
 $("#neuform").onsubmit = (e) => { e.preventDefault(); send(e.target, "new_item", "Danke, der Artikel ist eingereicht."); };
 $("#wunsch").onclick = () => { const f = $("#wunschform"); f.hidden = !f.hidden; if (!f.hidden) f.text.focus(); };
 $("#wunschform").onsubmit = (e) => { e.preventDefault(); send(e.target, "wish", "Danke, dein Wunsch ist angekommen."); };

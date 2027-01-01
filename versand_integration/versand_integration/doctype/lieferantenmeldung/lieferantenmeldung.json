@@ -19,6 +19,9 @@
   "col2",
   "gueltig_ab",
   "gewicht",
+  "laenge",
+  "breite",
+  "hoehe",
   "sec_text",
   "beschreibung",
   "eingereicht_von"
@@ -107,6 +110,24 @@
    "precision": "3"
   },
   {
+   "fieldname": "laenge",
+   "fieldtype": "Float",
+   "label": "Länge (cm)",
+   "precision": "1"
+  },
+  {
+   "fieldname": "breite",
+   "fieldtype": "Float",
+   "label": "Breite (cm)",
+   "precision": "1"
+  },
+  {
+   "fieldname": "hoehe",
+   "fieldtype": "Float",
+   "label": "Höhe (cm)",
+   "precision": "1"
+  },
+  {
    "fieldname": "sec_text",
    "fieldtype": "Section Break",
    "label": "Beschreibung"
@@ -124,7 +145,7 @@
   }
  ],
  "links": [],
- "modified": "2027-01-01 19:00:00",
+ "modified": "2027-01-01 20:00:00",
  "modified_by": "Administrator",
  "module": "Versand Integration",
  "name": "Lieferantenmeldung",

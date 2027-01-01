@@ -1,8 +1,9 @@
 """Seite für Lieferanten (/lieferant): Bestand, EK, neue Artikel, Sendungen, Wünsche.
 
 Zugang nur mit Anmeldung. Welcher Lieferant jemand ist, steht allein in Supplier → Portal Users;
-alle Funktionen lesen ihn dort und nehmen nie einen Lieferanten vom Browser an. Nichts ändert
-Stammdaten direkt, es entstehen nur Datensätze »Lieferantenmeldung«.
+alle Funktionen lesen ihn dort und nehmen nie einen Lieferanten vom Browser an. Preise und neue
+Artikel werden nur als »Lieferantenmeldung« eingereicht. Direkt in den Artikel schreibt allein
+``set_measures``, und nur Gewicht und Maße, die dort noch fehlen.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ MAX_IMAGES = 8
 MAX_BYTES = 12 * 1024 * 1024
 MAX_EDGE = 2400
 BUYING_LIST = "Standard Buying"
+SIZE_LABELS = {"item_length": "Länge", "item_width": "Breite", "item_height": "Höhe"}
 
 
 def current_supplier(throw: bool = True) -> str | None:
@@ -54,8 +56,11 @@ def page_data() -> dict:
 	supplier = current_supplier()
 	prices = current_prices(supplier)
 	rows = stock_rows(supplier)
+	sizes = measures([r["item_code"] for r in rows])
 	for r in rows:
 		r["ek"] = prices.get(r["item_code"])
+		r["masse"] = sizes.get(r["item_code"], {})
+		r["masse_fehlt"] = not all(r["masse"].values())
 	return {
 		"supplier_name": frappe.db.get_value("Supplier", supplier, "supplier_name"),
 		"rows": rows,
@@ -68,6 +73,28 @@ def page_data() -> dict:
 			limit=30,
 		),
 	}
+
+
+def size_fields() -> list[str]:
+	"""Länge, Breite, Höhe in cm am Artikel, soweit die Felder dort angelegt sind."""
+	meta = frappe.get_meta("Item")
+	return [f for f in ("item_length", "item_width", "item_height") if meta.has_field(f)]
+
+
+def measures(item_codes: list[str]) -> dict:
+	"""{Artikel: {"gewicht": Gramm, "item_length": cm, …}}, 0 = fehlt."""
+	sizes, out = size_fields(), {}
+	if not item_codes:
+		return out
+	for i in frappe.get_all(
+		"Item", filters={"name": ["in", item_codes]}, fields=["name", "weight_per_unit", "weight_uom", *sizes]
+	):
+		out[i.name] = {"gewicht": grams(i.weight_per_unit, i.weight_uom), **{f: flt(i[f]) for f in sizes}}
+	return out
+
+
+def grams(weight, uom: str | None) -> float:
+	return round(flt(weight) * (1 if (uom or "").lower() in ("gram", "g", "gramm") else 1000), 1)
 
 
 def shipments(supplier: str) -> list[dict]:
@@ -182,8 +209,50 @@ def change_price(item_code: str, ek: str, gueltig_ab: str | None = None):
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=300, seconds=3600)
+def set_measures(
+	item_code: str,
+	gewicht: str | None = None,
+	item_length: str | None = None,
+	item_width: str | None = None,
+	item_height: str | None = None,
+):
+	"""Fehlendes Gewicht (Gramm) und fehlende Maße (cm) nachtragen. Vorhandene Werte bleiben."""
+	if item_code not in _own_items(current_supplier()):
+		frappe.throw(_("Kein Zugang."), frappe.PermissionError)
+	frappe.db.get_value("Item", item_code, "name", for_update=True)
+	given = {"gewicht": gewicht, "item_length": item_length, "item_width": item_width, "item_height": item_height}
+	values, note = {}, []
+	for field, present in measures([item_code])[item_code].items():
+		if present or not (given[field] or "").strip():
+			continue
+		if field == "gewicht":
+			weight = _number(given[field], "Gewicht", 100000)
+			values.update(weight_per_unit=weight / 1000, weight_uom="Kg")
+			note.append(f"{weight:g} g")
+		else:
+			values[field] = _number(given[field], SIZE_LABELS[field], 500)
+			note.append(f"{SIZE_LABELS[field]} {values[field]:g} cm")
+	if not values:
+		frappe.throw(_("Bitte mindestens einen fehlenden Wert eintragen."))
+	frappe.db.set_value("Item", item_code, values)
+	frappe.get_doc("Item", item_code).add_comment(
+		"Info", _("Vom Lieferanten nachgetragen ({0}): {1}").format(frappe.session.user, ", ".join(note))
+	)
+	return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
 @rate_limit(limit=30, seconds=3600)
-def new_item(titel: str, ek: str, beschreibung: str | None = None, gewicht: str | None = None):
+def new_item(
+	titel: str,
+	ek: str,
+	beschreibung: str | None = None,
+	gewicht: str | None = None,
+	laenge: str | None = None,
+	breite: str | None = None,
+	hoehe: str | None = None,
+):
 	supplier = current_supplier()
 	titel = (titel or "").strip()[:140]
 	if not titel:
@@ -197,7 +266,10 @@ def new_item(titel: str, ek: str, beschreibung: str | None = None, gewicht: str 
 		titel=titel,
 		beschreibung=(beschreibung or "").strip()[:5000],
 		neuer_ek=_number(ek, "EK", 100000),
-		gewicht=_number(gewicht, "Gewicht", 1000) if (gewicht or "").strip() else 0,
+		gewicht=_number(gewicht, "Gewicht", 100000) / 1000 if (gewicht or "").strip() else 0,
+		laenge=_number(laenge, "Länge", 500) if (laenge or "").strip() else 0,
+		breite=_number(breite, "Breite", 500) if (breite or "").strip() else 0,
+		hoehe=_number(hoehe, "Höhe", 500) if (hoehe or "").strip() else 0,
 		gueltig_ab=nowdate(),
 	)
 	for n, content in enumerate(images, 1):

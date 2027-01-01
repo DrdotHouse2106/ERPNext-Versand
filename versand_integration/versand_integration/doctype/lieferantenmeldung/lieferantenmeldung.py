@@ -3,6 +3,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_days, flt, getdate, nowdate
 
+from versand_integration.lieferant import size_fields
+
 BUYING_LIST = "Standard Buying"
 
 
@@ -26,6 +28,7 @@ class Lieferantenmeldung(Document):
 		item_code = (item_code or "").strip()
 		if not item_code or not item_group:
 			frappe.throw(_("Bitte Artikelnummer und Artikelgruppe angeben."))
+		sizes = {"item_length": self.laenge, "item_width": self.breite, "item_height": self.hoehe}
 		item = frappe.get_doc(
 			{
 				"doctype": "Item",
@@ -38,6 +41,7 @@ class Lieferantenmeldung(Document):
 				"weight_per_unit": flt(self.gewicht),
 				"weight_uom": "Kg" if flt(self.gewicht) else None,
 				"supplier_items": [{"supplier": self.supplier}],
+				**{f: flt(sizes[f]) for f in size_fields()},
 			}
 		).insert()
 		for n, file in enumerate(
