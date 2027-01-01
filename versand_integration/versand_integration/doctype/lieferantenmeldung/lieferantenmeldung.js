@@ -1,7 +1,7 @@
 frappe.ui.form.on("Lieferantenmeldung", {
 	refresh(frm) {
 		if (frm.is_new() || frm.doc.status !== "Offen") return;
-		if (frm.doc.art === "Funktionswunsch") {
+		if (["Funktionswunsch", "Abrechnung"].includes(frm.doc.art)) {
 			frm.add_custom_button(__("Erledigt"), () => frm.set_value("status", "Übernommen").then(() => frm.save()));
 		} else {
 			frm.add_custom_button(__("Übernehmen"), () => uebernehmen(frm)).addClass("btn-primary");

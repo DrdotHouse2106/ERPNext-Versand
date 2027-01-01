@@ -162,6 +162,11 @@ def upload_invoice(dn: str, exp: str, sig: str):
 def get_summary(delivery_note: str) -> dict:
 	"""Was der Lieferant zur Zuordnung sieht: Lieferschein, Bestellung, Artikel, Empfänger (Name, Ort)."""
 	dn = frappe.get_doc("Delivery Note", delivery_note)
+	# Versandkosten und andere Dienstleistungen gehören nicht ins Paket, Verkaufsstücklisten schon
+	services = frappe.get_all(
+		"Item", filters={"name": ["in", [i.item_code for i in dn.items]], "is_stock_item": 0}, pluck="name"
+	)
+	shipping = set(services) - set(frappe.get_all("Product Bundle", filters={"new_item_code": ["in", services]}, pluck="new_item_code"))
 	city = ""
 	if dn.shipping_address_name:
 		city = " ".join(
@@ -173,7 +178,11 @@ def get_summary(delivery_note: str) -> dict:
 		"date": frappe.utils.formatdate(dn.posting_date),
 		"recipient": dn.customer_name,
 		"city": city,
-		"items": [{"code": i.item_code, "name": i.item_name, "qty": f"{i.qty:g}", "uom": i.uom} for i in dn.items],
+		"items": [
+			{"code": i.item_code, "name": i.item_name, "qty": f"{i.qty:g}", "uom": {"Nos": "Stk"}.get(i.uom, i.uom)}
+			for i in dn.items
+			if i.item_code not in shipping
+		],
 		"carriers": list(CARRIERS),
 	}
 

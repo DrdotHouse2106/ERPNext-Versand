@@ -9,11 +9,12 @@ Artikel werden nur als »Lieferantenmeldung« eingereicht. Direkt in den Artikel
 from __future__ import annotations
 
 import io
+import re
 
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import flt, getdate, nowdate
+from frappe.utils import flt, get_last_day, getdate, nowdate
 
 MAX_IMAGES = 8
 MAX_BYTES = 12 * 1024 * 1024
@@ -37,17 +38,100 @@ def _own_items(supplier: str) -> set:
 	return set(frappe.get_all("Item Supplier", filters={"parenttype": "Item", "supplier": supplier}, pluck="parent"))
 
 
-def current_prices(supplier: str) -> dict:
-	today, out = getdate(nowdate()), {}
+def price_periods(supplier: str) -> dict:
+	out = {}
 	for p in frappe.get_all(
 		"Item Price",
 		filters={"price_list": BUYING_LIST, "supplier": supplier},
 		fields=["item_code", "price_list_rate", "valid_from", "valid_upto"],
 		order_by="valid_from asc",
 	):
-		if (not p.valid_from or getdate(p.valid_from) <= today) and (not p.valid_upto or getdate(p.valid_upto) >= today):
-			out[p.item_code] = flt(p.price_list_rate)
+		out.setdefault(p.item_code, []).append(p)
 	return out
+
+
+def price_at(periods: list, day) -> float | None:
+	"""EK, der an dem Tag gilt; bei mehreren der mit dem spätesten Beginn."""
+	day, found = getdate(day), None
+	for p in periods:
+		if (not p["valid_from"] or getdate(p["valid_from"]) <= day) and (
+			not p["valid_upto"] or getdate(p["valid_upto"]) >= day
+		):
+			found = flt(p["price_list_rate"])
+	return found
+
+
+def current_prices(supplier: str) -> dict:
+	prices = {item: price_at(periods, nowdate()) for item, periods in price_periods(supplier).items()}
+	return {item: price for item, price in prices.items() if price is not None}
+
+
+def month_range(monat: str):
+	try:
+		first = getdate(f"{monat}-01") if re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", monat or "") else None
+	except ValueError:
+		first = None
+	if not first:
+		frappe.throw(_("Bitte einen Monat auswählen."))
+	return first, get_last_day(first)
+
+
+def summarize_sales(lines, periods: dict) -> list[dict]:
+	"""Verkaufte Mengen je Artikel und EK zusammenfassen. ``ek`` None = kein EK hinterlegt."""
+	out = {}
+	for line in lines:
+		ek = price_at(periods.get(line["item_code"], []), line["posting_date"])
+		row = out.setdefault(
+			(line["item_code"], ek), {"item_code": line["item_code"], "item_name": line["item_name"], "menge": 0.0, "ek": ek}
+		)
+		row["menge"] += flt(line["qty"])
+	rows = [r for r in out.values() if r["menge"]]
+	for r in rows:
+		r["summe"] = round(r["menge"] * (r["ek"] or 0), 2)
+	return sorted(rows, key=lambda r: (r["item_code"], r["ek"] or 0))
+
+
+def sales_data(supplier: str, monat: str) -> dict:
+	"""Berechnete Artikel dieses Lieferanten im Monat zu seinem EK, Gutschriften abgezogen.
+
+	Verkaufsstücklisten zählen mit ihren Einzelteilen. Kundennamen und Verkaufspreise gehen nicht raus.
+	"""
+	start, end = month_range(monat)
+	lines = frappe.db.sql(
+		"""SELECT si.posting_date, i.name AS item_code, i.item_name, sii.stock_qty AS qty
+		   FROM `tabSales Invoice Item` sii
+		   JOIN `tabSales Invoice` si ON si.name = sii.parent AND si.docstatus = 1
+		   JOIN `tabItem` i ON i.name = sii.item_code
+		   WHERE si.posting_date BETWEEN %(start)s AND %(end)s
+		     AND EXISTS (SELECT 1 FROM `tabItem Supplier` s
+		                 WHERE s.parent = i.name AND s.parenttype = 'Item' AND s.supplier = %(supplier)s)
+		   UNION ALL
+		   SELECT si.posting_date, i.name, i.item_name, sii.stock_qty * b.qty
+		   FROM `tabSales Invoice Item` sii
+		   JOIN `tabSales Invoice` si ON si.name = sii.parent AND si.docstatus = 1
+		   JOIN `tabProduct Bundle` pb ON pb.new_item_code = sii.item_code AND pb.disabled = 0
+		   JOIN `tabProduct Bundle Item` b ON b.parent = pb.name
+		   JOIN `tabItem` i ON i.name = b.item_code
+		   WHERE si.posting_date BETWEEN %(start)s AND %(end)s
+		     AND EXISTS (SELECT 1 FROM `tabItem Supplier` s
+		                 WHERE s.parent = i.name AND s.parenttype = 'Item' AND s.supplier = %(supplier)s)
+		     AND NOT EXISTS (SELECT 1 FROM `tabItem Supplier` s
+		                     WHERE s.parent = sii.item_code AND s.parenttype = 'Item' AND s.supplier = %(supplier)s)""",
+		{"start": start, "end": end, "supplier": supplier},
+		as_dict=True,
+	)
+	rows = summarize_sales(lines, price_periods(supplier))
+	return {
+		"monat": monat,
+		"rows": rows,
+		"summe": round(sum(r["summe"] for r in rows), 2),
+		"offen": end >= getdate(nowdate()),
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_sales(monat: str) -> dict:
+	return sales_data(current_supplier(), monat)
 
 
 def page_data() -> dict:
@@ -312,6 +396,40 @@ def clean_image(data: bytes) -> bytes:
 	except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
 		frappe.throw(_("Bitte nur Fotos als JPG, PNG oder WebP hochladen."))
 	return out.getvalue()
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=3600)
+def upload_billing(monat: str):
+	"""Monatsabrechnung des Lieferanten (PDF oder E-Rechnung). Gebucht wird nichts."""
+	from versand_integration.strecke import MAX_INVOICE_BYTES, invoice_extension
+
+	supplier = current_supplier()
+	sales = sales_data(supplier, monat)
+	upload = frappe.request.files.get("rechnung")
+	data = upload.stream.read(MAX_INVOICE_BYTES + 1) if upload else b""
+	if len(data) > MAX_INVOICE_BYTES:
+		frappe.throw(_("Die Datei darf höchstens 10 MB groß sein."))
+	extension = invoice_extension(data)
+	if not extension:
+		frappe.throw(_("Bitte die Rechnung als PDF oder E-Rechnung (XML) hochladen."))
+	name = _report(
+		supplier=supplier, art="Abrechnung", titel=f"Abrechnung {monat}", monat=monat, summe_uebersicht=sales["summe"]
+	)
+	file = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"Abrechnung {monat} {name}.{extension}",
+			"attached_to_doctype": "Lieferantenmeldung",
+			"attached_to_name": name,
+			"is_private": 1,
+			"content": data,
+		}
+	)
+	file.flags.ignore_permissions = True
+	file.insert()
+	_notify(name)
+	return {"ok": True}
 
 
 @frappe.whitelist(methods=["POST"])

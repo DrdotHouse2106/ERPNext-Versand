@@ -1,49 +1,47 @@
-{% extends "templates/web.html" %}
-
-{% block page_content %}
-<div style="max-width:640px;margin:2rem auto">
-<h2>Sendungsnummer eintragen</h2>
-{% if error %}
-	<p class="alert alert-warning">{{ error|e }}</p>
-{% else %}
-	<p>Lieferschein <b>{{ summary.delivery_note|e }}</b> vom {{ summary.date|e }}{% if summary.order %}, Bestellung {{ summary.order|e }}{% endif %}<br>
-	Empfänger: {{ summary.recipient|e }}{% if summary.city %}, {{ summary.city|e }}{% endif %}</p>
-	<table class="table table-sm">
-		<tr><th>Artikel</th><th>Bezeichnung</th><th style="text-align:right">Menge</th></tr>
-		{% for i in summary["items"] %}
-		<tr><td>{{ i.code|e }}</td><td>{{ i.name|e }}</td><td style="text-align:right">{{ i.qty|e }} {{ i.uom|e }}</td></tr>
-		{% endfor %}
-	</table>
-	<form id="sn-form">
-		<div class="form-group">
-			<label>Versand mit</label>
-			<select name="carrier" class="form-control">
-				{% for c in summary.carriers %}<option>{{ c|e }}</option>{% endfor %}
-			</select>
-		</div>
-		<div class="form-group">
-			<label>Sendungsnummer</label>
-			<input name="number" class="form-control" required minlength="3" maxlength="40" autocomplete="off">
-		</div>
-		<p class="text-muted small">Die Nummer kann nur einmal eingetragen werden. Der Kunde bekommt danach automatisch seine Versandmail.</p>
-		<button class="btn btn-primary" type="submit">Eintragen</button>
-	</form>
-	<p id="sn-result"></p>
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">
+<title>Sendungsnummer und Rechnung</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f7f8; --card: #fff; --ink: #1f2328; --mut: #6b7280; --line: #d5d9de; --ac: #1f6feb; }
+@media (prefers-color-scheme: dark) { :root { --bg: #15171a; --card: #1e2125; --ink: #eceef0; --mut: #9aa1ab; --line: #3a3f46; --ac: #6ea8fe; } }
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; } main { max-width: 640px; margin: 0 auto; padding: 28px 16px 60px; }
+h1 { font-size: 24px; margin: 0 0 6px; } h2 { font-size: 18px; margin: 0 0 4px; } .mut { color: var(--mut); font-size: 14px; } .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-top: 16px; }
+table { width: 100%; border-collapse: collapse; } td { padding: 8px 0; border-top: 1px solid var(--line); vertical-align: top; } tr:first-child td { border: 0; } td:last-child { text-align: right; white-space: nowrap; padding-left: 12px; font-weight: 600; }
+label.f { display: block; margin: 14px 0 4px; font-size: 14px; color: var(--mut); } select, .text { width: 100%; padding: 11px 13px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+button { font: inherit; font-weight: 600; cursor: pointer; border: 0; background: #1f6feb; color: #fff; padding: 11px 18px; border-radius: 10px; } button:disabled { opacity: .5; }
+.ok, .fehler { padding: 12px 14px; border-radius: 10px; color: #fff; } .ok { background: #1a7f37; } .fehler { background: #b42318; }
+.drop { position: relative; display: block; margin: 12px 0; padding: 26px 16px; text-align: center; color: var(--mut); border: 2px dashed var(--line); border-radius: 12px; cursor: pointer; } .drop b { display: block; color: var(--ink); font-size: 16px; overflow-wrap: anywhere; }
+.drop:hover, .drop.da, .drop:focus-within { border-color: var(--ac); } .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+</style>
+</head>
+<body><main>
+<h1>Sendungsnummer und Rechnung</h1>
+{% if error %}<p class="card">{{ error|e }}</p>{% else %}
+<p class="mut">Lieferschein <b>{{ summary.delivery_note|e }}</b> vom {{ summary.date|e }}{% if summary.order %}, Bestellung {{ summary.order|e }}{% endif %}<br>Empfänger: {{ summary.recipient|e }}{% if summary.city %}, {{ summary.city|e }}{% endif %}</p>
+<div class="card"><table>{% for i in summary["items"] %}<tr><td>{{ i.name|e }}<br><span class="mut">{{ i.code|e }}</span></td><td>{{ i.qty|e }} {{ i.uom|e }}</td></tr>{% endfor %}</table></div>
+<div class="card"><h2>1. Sendungsnummer</h2>
+<form id="sn-form">
+<label class="f" for="carrier">Versand mit</label><select id="carrier" name="carrier">{% for c in summary.carriers %}<option>{{ c|e }}</option>{% endfor %}</select>
+<label class="f" for="number">Sendungsnummer</label><input class="text" id="number" name="number" required minlength="3" maxlength="40" autocomplete="off">
+<p class="mut">Die Nummer kann nur einmal eingetragen werden. Der Kunde bekommt danach automatisch seine Versandmail.</p>
+<button type="submit">Eintragen</button></form><p id="sn-result"></p></div>
 {% endif %}
 {% if invoice %}
-	<hr>
-	<h4>Rechnung hochladen</h4>
-	<form id="re-form">
-		<div class="form-group"><input name="rechnung" type="file" class="form-control" accept="application/pdf,.xml,text/xml" required></div>
-		<p class="text-muted small">PDF oder E-Rechnung (XML). Das geht auch später noch über diesen Link.</p>
-		<button class="btn btn-default" type="submit">Rechnung senden</button>
-	</form>
-	<p id="re-result"></p>
+<div class="card"><h2>{% if not error %}2. {% endif %}Rechnung</h2>
+<form id="re-form"><label class="drop"><b>Rechnung hier hineinziehen oder anklicken</b>PDF oder E-Rechnung (XML), höchstens 10 MB<input name="rechnung" type="file" accept="application/pdf,.xml,text/xml" required></label>
+<p class="mut">Das geht auch später noch über denselben Link.</p>
+<button type="submit">Rechnung senden</button></form><p id="re-result"></p></div>
 {% endif %}
-</div>
-{% endblock %}
-
-{% block script %}
+<script>
+// Das Dateifeld liegt unsichtbar über der ganzen Fläche, Hineinziehen kann der Browser damit von selbst
+document.querySelectorAll(".drop").forEach((d) => {
+	const i = d.querySelector("input"), b = d.querySelector("b"), leer = b.textContent, zeigen = () => (b.textContent = [...i.files].map((f) => f.name).join(", ") || leer);
+	i.addEventListener("change", zeigen); i.form.addEventListener("reset", () => setTimeout(zeigen));
+	["dragenter", "dragover"].forEach((e) => d.addEventListener(e, () => d.classList.add("da"))); ["dragleave", "drop"].forEach((e) => d.addEventListener(e, () => d.classList.remove("da")));
+});
+</script>
 {% if invoice %}
 <script>
 document.getElementById("re-form").addEventListener("submit", function (e) {
@@ -53,10 +51,10 @@ document.getElementById("re-form").addEventListener("submit", function (e) {
 	button.disabled = true;
 	fetch("/api/method/versand_integration.strecke.upload_invoice", {method: "POST", body: body, headers: {"Accept": "application/json"}})
 		.then(r => r.json().catch(() => ({})).then(d => {
-			if (r.ok) { form.remove(); out.className = "alert alert-success"; out.textContent = "Vielen Dank, die Rechnung ist angekommen."; return; }
+			if (r.ok) { form.remove(); out.className = "ok"; out.textContent = "Vielen Dank, die Rechnung ist angekommen."; return; }
 			let msg = "Das hat nicht geklappt.";
 			try { msg = JSON.parse(JSON.parse(d._server_messages)[0]).message; } catch (err) {}
-			out.className = "alert alert-danger"; out.textContent = msg; button.disabled = false;
+			out.className = "fehler"; out.textContent = msg; button.disabled = false;
 		}));
 });
 </script>
@@ -74,13 +72,13 @@ document.getElementById("sn-form").addEventListener("submit", function (e) {
 	fetch("/api/method/versand_integration.strecke.submit_tracking", {method: "POST", body: body, headers: {"Accept": "application/json"}})
 		.then(r => r.json().then(d => ({ok: r.ok, d: d})))
 		.then(({ok, d}) => {
-			if (ok) { form.remove(); out.className = "alert alert-success"; out.textContent = "Vielen Dank, die Sendungsnummer ist eingetragen."; return; }
+			if (ok) { form.remove(); out.className = "ok"; out.textContent = "Vielen Dank, die Sendungsnummer ist eingetragen."; return; }
 			let msg = "Das hat nicht geklappt.";
 			try { msg = JSON.parse(JSON.parse(d._server_messages)[0]).message; } catch (err) {}
-			out.className = "alert alert-danger"; out.textContent = msg;
+			out.className = "fehler"; out.textContent = msg;
 			form.querySelector("button").disabled = false;
 		});
 });
 </script>
 {% endif %}
-{% endblock %}
+</main></body></html>

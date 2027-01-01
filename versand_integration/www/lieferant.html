@@ -15,6 +15,10 @@ input, textarea { width: 100%; padding: 11px 13px; font: inherit; color: inherit
 ul { list-style: none; margin: 12px 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; } li { padding: 12px 14px; border-bottom: 1px solid var(--line); } li:last-child { border: 0; }
 .row { display: flex; gap: 12px; justify-content: space-between; align-items: center; } .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .num b { font-size: 19px; } .leer b { color: var(--warn); }
 .drei { display: flex; gap: 8px; } .drei input { min-width: 0; } .ek { display: none; gap: 8px; margin-top: 10px; } .ek.on { display: flex; flex-wrap: wrap; } .ek input { flex: 1 1 130px; width: auto; } .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 16px 16px; }
+.drop { position: relative; display: block; margin: 12px 0; padding: 26px 16px; text-align: center; color: var(--mut); border: 2px dashed var(--line); border-radius: 12px; cursor: pointer; } .drop b { display: block; color: var(--ink); font-size: 16px; overflow-wrap: anywhere; }
+.drop:hover, .drop.da, .drop:focus-within { border-color: var(--ac); } .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 15px; } th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } td.r, th.r { text-align: right; white-space: nowrap; } .werk { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .werk input { width: auto; }
+@media print { :root { --bg: #fff; --card: #fff; --ink: #000; --mut: #444; --line: #bbb; } header, nav, footer, .weg, #msg { display: none !important; } main { max-width: none; padding: 0; } }
 section { display: none; } section.on { display: block; } #msg { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 520px; margin: auto; padding: 12px 16px; border-radius: 10px; color: #fff; display: none; }
 .pill { font-size: 13px; padding: 2px 9px; border-radius: 20px; border: 1px solid var(--line); } footer { margin-top: 30px; text-align: center; }
 </style>
@@ -23,7 +27,7 @@ section { display: none; } section.on { display: block; } #msg { position: fixed
 {% if not valid %}<h1>Kein Zugang</h1><p class="mut">Dieser Benutzer ist keinem Lieferanten zugeordnet.</p><a href="/?cmd=web_logout">Abmelden</a>
 {% else %}
 <header><h1>Hallo {{ data.supplier_name.split(" ")[0] | e }}</h1><a class="mut" href="/?cmd=web_logout">Abmelden</a></header>
-<nav><button data-tab="bestand" class="on">Bestand und EK</button><button data-tab="neu">Neuer Artikel</button><button data-tab="versand">Sendungen</button><button data-tab="verlauf">Meine Meldungen</button></nav>
+<nav><button data-tab="bestand" class="on">Bestand und EK</button><button data-tab="neu">Neuer Artikel</button><button data-tab="versand">Sendungen</button><button data-tab="abrechnung">Abrechnung</button><button data-tab="verlauf">Meine Meldungen</button></nav>
 
 <section id="bestand" class="on">
 <input id="q" type="search" placeholder="Nummer oder Name suchen" autocomplete="off">
@@ -40,10 +44,15 @@ section { display: none; } section.on { display: block; } #msg { position: fixed
 <section id="neu"><form class="card" id="neuform">
 <label>Titel</label><input name="titel" required maxlength="140"><label>EK netto in €</label><input name="ek" inputmode="decimal" required>
 <label>Gewicht in Gramm, mit Verpackung</label><input name="gewicht" inputmode="decimal" placeholder="z. B. 50"><label>Länge × Breite × Höhe in cm</label><div class="drei"><input name="laenge" inputmode="decimal" placeholder="Länge"><input name="breite" inputmode="decimal" placeholder="Breite"><input name="hoehe" inputmode="decimal" placeholder="Höhe"></div><label>Beschreibung (Maße, Material, Farben, wofür)</label><textarea name="beschreibung" rows="5"></textarea>
-<label>Fotos (höchstens 8)</label><input name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><p><button class="main">Artikel einreichen</button></p></form></section>
+<label class="drop"><b>Fotos hier hineinziehen oder anklicken</b>JPG, PNG oder WebP, höchstens 8<input name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p><button class="main">Artikel einreichen</button></p></form></section>
 
 <section id="versand"><ul>{% for s in data.shipments %}<li class="row"><div><strong>{{ s.name | e }}</strong><br><span class="mut">{{ frappe.utils.formatdate(s.posting_date, "dd.MM.yyyy") }} · {{ s.customer_name | e }}</span></div>
 <div class="num"><a href="/api/method/versand_integration.lieferant.download?delivery_note={{ s.name | urlencode }}"><button>Lieferschein</button></a>{% if s.has_label %} <a href="/api/method/versand_integration.lieferant.download?delivery_note={{ s.name | urlencode }}&was=etikett"><button>Etikett</button></a>{% endif %}</div></li>{% else %}<li class="mut">Zurzeit nichts zu verschicken.</li>{% endfor %}</ul></section>
+
+<section id="abrechnung"><div class="werk weg"><input id="monat" type="month" min="2027-01" aria-label="Monat"><button id="drucken">Drucken</button></div>
+<h2 id="abrtitel"></h2><p class="mut">{{ data.supplier_name | e }} · verkaufte Artikel laut Rechnungen, Gutschriften abgezogen, zu deinem EK</p>
+<p id="abrhinweis" class="mut"></p><table><thead><tr><th>Artikel</th><th>Bezeichnung</th><th class="r">Menge</th><th class="r">EK</th><th class="r">Summe</th></tr></thead><tbody id="abrzeilen"></tbody></table>
+<form class="card weg" id="abrform"><label class="drop"><b>Abrechnung hier hineinziehen oder anklicken</b>PDF oder E-Rechnung (XML), höchstens 10 MB<input name="rechnung" type="file" accept="application/pdf,.xml,text/xml" required></label><button class="main">Abrechnung senden</button></form></section>
 
 <section id="verlauf"><ul>{% for m in data.reports %}<li><div class="row"><div><strong>{{ m.art | e }}</strong><br><span class="mut">{{ m.titel | e }}{% if m.neuer_ek %} · {{ ("%.2f" | format(m.neuer_ek)).replace(".", ",") }} €{% endif %}</span></div><span class="pill">{{ m.status | e }}</span></div>{% if m.antwort %}<p>{{ m.antwort | e }}</p>{% endif %}</li>{% else %}<li class="mut">Noch keine Meldungen.</li>{% endfor %}</ul></section>
 
@@ -79,6 +88,28 @@ all("form.masse").forEach((f) => (f.onsubmit = async (e) => {
 }));
 all("form.preis").forEach((f) => (f.onsubmit = async (e) => { e.preventDefault(); if (await send(f, "change_price", "Danke, der neue EK liegt zur Bestätigung.", { item_code: f.dataset.item })) f.classList.remove("on"); }));
 $("#neuform").onsubmit = (e) => { e.preventDefault(); send(e.target, "new_item", "Danke, der Artikel ist eingereicht."); };
+// Das Dateifeld liegt unsichtbar über der ganzen Fläche, Hineinziehen kann der Browser damit von selbst
+document.querySelectorAll(".drop").forEach((d) => {
+	const i = d.querySelector("input"), b = d.querySelector("b"), leer = b.textContent, zeigen = () => (b.textContent = [...i.files].map((f) => f.name).join(", ") || leer);
+	i.addEventListener("change", zeigen); i.form.addEventListener("reset", () => setTimeout(zeigen));
+	["dragenter", "dragover"].forEach((e) => d.addEventListener(e, () => d.classList.add("da"))); ["dragleave", "drop"].forEach((e) => d.addEventListener(e, () => d.classList.remove("da")));
+});
+const euro = (n) => n.toLocaleString("de-DE", { style: "currency", currency: "EUR" }), monat = $("#monat");
+function zeile(werte, fett) { const tr = document.createElement("tr"); werte.forEach((w, n) => { const td = document.createElement(fett ? "th" : "td"); td.textContent = w; if (n > 1) td.className = "r"; tr.append(td); }); return tr; }
+async function abrechnung() {
+	const m = monat.value, ziel = $("#abrzeilen"); if (!m) return;
+	$("#abrtitel").textContent = "Abrechnung " + new Date(m + "-15").toLocaleDateString("de-DE", { month: "long", year: "numeric" }); ziel.replaceChildren(); $("#abrhinweis").textContent = "Wird geladen …";
+	const r = await fetch("/api/method/versand_integration.lieferant.get_sales?monat=" + encodeURIComponent(m), { headers: { Accept: "application/json" } }).catch(() => null);
+	if (m !== monat.value) return;
+	if (!r || !r.ok) { $("#abrhinweis").textContent = "Konnte nicht geladen werden."; return; }
+	const d = (await r.json()).message;
+	d.rows.forEach((z) => ziel.append(zeile([z.item_code, z.item_name, z.menge.toLocaleString("de-DE"), z.ek === null ? "fehlt" : euro(z.ek), euro(z.summe)])));
+	ziel.append(zeile(["", "Summe netto", "", "", euro(d.summe)], true));
+	$("#abrhinweis").textContent = [d.offen && "Der Monat läuft noch, die Zahlen können sich ändern.", d.rows.some((z) => z.ek === null) && "Bei „fehlt“ ist kein EK hinterlegt, bitte unter „Bestand und EK“ eintragen.", !d.rows.length && "In diesem Monat wurde nichts verkauft."].filter(Boolean).join(" ");
+}
+{ const t = new Date(); t.setDate(0); const v = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0"); monat.value = v < "2027-01" ? "2027-01" : v; }
+monat.onchange = abrechnung; $('[data-tab="abrechnung"]').addEventListener("click", abrechnung); $("#drucken").onclick = () => print();
+$("#abrform").onsubmit = (e) => { e.preventDefault(); send(e.target, "upload_billing", "Danke, die Abrechnung ist angekommen.", { monat: monat.value }); };
 $("#wunsch").onclick = () => { const f = $("#wunschform"); f.hidden = !f.hidden; if (!f.hidden) f.text.focus(); };
 $("#wunschform").onsubmit = (e) => { e.preventDefault(); send(e.target, "wish", "Danke, dein Wunsch ist angekommen."); };
 </script>

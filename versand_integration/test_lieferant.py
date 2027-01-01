@@ -1,7 +1,7 @@
 import io
 from unittest import TestCase
 
-from versand_integration.lieferant import clean_image, grams
+from versand_integration.lieferant import clean_image, grams, summarize_sales
 from versand_integration.strecke import invoice_extension
 
 
@@ -12,6 +12,20 @@ class TestUploads(TestCase):
 		self.assertIsNone(invoice_extension(b"<html><script>"))
 		self.assertIsNone(invoice_extension(b"<?xml version='1.0'?><svg>"))
 		self.assertIsNone(invoice_extension(b""))
+
+	def test_sales_use_price_of_invoice_date(self):
+		periods = {
+			"A": [
+				{"price_list_rate": 2, "valid_from": "2026-01-01", "valid_upto": "2027-01-14"},
+				{"price_list_rate": 3, "valid_from": "2027-01-15", "valid_upto": None},
+			]
+		}
+		line = lambda code, day, qty: {"item_code": code, "item_name": code, "posting_date": day, "qty": qty}  # noqa: E731
+		rows = summarize_sales(
+			[line("A", "2027-01-14", 5), line("A", "2027-01-14", -1), line("A", "2027-01-15", 2), line("B", "2027-01-15", 1)],
+			periods,
+		)
+		self.assertEqual([(r["item_code"], r["menge"], r["ek"], r["summe"]) for r in rows], [("A", 4, 2, 8), ("A", 2, 3, 6), ("B", 1, None, 0)])
 
 	def test_weight_in_grams(self):
 		self.assertEqual(grams(0.05, "Kg"), 50)

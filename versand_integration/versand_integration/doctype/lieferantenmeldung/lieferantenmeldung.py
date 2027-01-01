@@ -18,7 +18,7 @@ class Lieferantenmeldung(Document):
 			frappe.throw(_("Diese Meldung ist schon bearbeitet."))
 		if self.art == "Neuer Artikel":
 			self._create_item(item_code, item_group)
-		if self.art != "Funktionswunsch":
+		if self.art in ("EK-Änderung", "Neuer Artikel"):
 			self._set_price()
 		self.status = "Übernommen"
 		self.save()
