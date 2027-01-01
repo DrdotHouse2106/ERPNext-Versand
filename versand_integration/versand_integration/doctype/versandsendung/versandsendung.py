@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from typing import ClassVar
 
 import frappe
@@ -442,10 +443,15 @@ class Versandsendung(Document):
 		)
 
 	def _trackable_number(self) -> str | None:
-		"""Nummer, mit der der Kunde die Sendung verfolgen kann. Bei der Deutschen Post ist
-		``shipment_number`` nur die Nummer der Marke; die hilft dem Kunden nicht weiter."""
-		if self.carrier == "Deutsche Post":
-			return self.tracking_number or None
+		"""Nummer, mit der der Kunde die Sendung verfolgen kann.
+
+		Die Basis-Sendungsverfolgung der Internetmarke (Nummer der Marke) gibt es laut
+		Deutscher Post nur für Briefe und Postkarten, nicht für Warensendung und Dialogpost."""
+		if self.carrier == "Deutsche Post" and not self.tracking_number:
+			code = self.dp_product_code or frappe.db.get_single_value("Deutsche Post Settings", "default_product_code")
+			title = (frappe.db.get_value("Deutsche Post Produkt", code, "title") if code else "") or ""
+			if not re.search(r"brief|postkarte", title, re.IGNORECASE):
+				return None
 		return self.shipment_number
 
 	def _release_shop_mail(self):
