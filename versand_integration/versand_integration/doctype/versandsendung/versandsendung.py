@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import base64
 import json
-import re
 from typing import ClassVar
 
 import frappe
@@ -436,23 +435,23 @@ class Versandsendung(Document):
 			self.delivery_note,
 			{
 				"vi_versandsendung": self.name,
-				"vi_sendungsnummer": self._trackable_number(),
+				"vi_sendungsnummer": self.shipment_number,
 				"vi_tracking_url": self.tracking_url,
+				"vi_tracking_note": self._tracking_note(),
 			},
 			update_modified=False,
 		)
 
-	def _trackable_number(self) -> str | None:
-		"""Nummer, mit der der Kunde die Sendung verfolgen kann.
-
-		Die Basis-Sendungsverfolgung der Internetmarke (Nummer der Marke) gibt es laut
-		Deutscher Post nur für Briefe und Postkarten, nicht für Warensendung und Dialogpost."""
-		if self.carrier == "Deutsche Post" and not self.tracking_number:
-			code = self.dp_product_code or frappe.db.get_single_value("Deutsche Post Settings", "default_product_code")
-			title = (frappe.db.get_value("Deutsche Post Produkt", code, "title") if code else "") or ""
-			if not re.search(r"brief|postkarte", title, re.IGNORECASE):
-				return None
-		return self.shipment_number
+	def _tracking_note(self) -> str | None:
+		"""Hinweis für die Kundenmail. Die Basis-Sendungsverfolgung der Post erfasst Briefe nur
+		teilweise und Warensendungen laut Post gar nicht; ohne Hinweis hält der Kunde seine
+		Sendung für nicht verschickt."""
+		if self.carrier != "Deutsche Post" or self.tracking_number:
+			return None
+		return _(
+			"Die Sendungsverfolgung der Deutschen Post ist für diese Versandart nicht zuverlässig. "
+			"Auch wenn dort kein Status angezeigt wird, wurde Ihre Sendung verschickt."
+		)
 
 	def _release_shop_mail(self):
 		"""Die Versandmail des Shops wartet auf das Etikett: jetzt senden, auch ohne Sendungsnummer
@@ -472,7 +471,7 @@ class Versandsendung(Document):
 			frappe.db.set_value(
 				"Delivery Note",
 				self.delivery_note,
-				{"vi_versandsendung": None, "vi_sendungsnummer": None, "vi_tracking_url": None},
+				{"vi_versandsendung": None, "vi_sendungsnummer": None, "vi_tracking_url": None, "vi_tracking_note": None},
 				update_modified=False,
 			)
 

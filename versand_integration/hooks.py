@@ -59,6 +59,7 @@ fixtures = [
 			"Delivery Note-vi_column_break_versand",
 			"Delivery Note-vi_sendungsnummer",
 			"Delivery Note-vi_tracking_url",
+			"Delivery Note-vi_tracking_note",
 			"Delivery Note-vi_versandabsender",
 			"Delivery Note-vi_tracking_status",
 			"Delivery Note-vi_tracking_delivered_on",
