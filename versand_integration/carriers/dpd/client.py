@@ -153,12 +153,16 @@ class DPDClient:
 		return _parse_store_orders(res)
 
 
-def _fault(exc) -> str:
-	from zeep.exceptions import Fault
-
-	if isinstance(exc, Fault):
-		return exc.message or str(exc)
-	return str(exc)
+def _fault(exc: Exception) -> str:
+	"""Fehlertext einer SOAP-Antwort. DPD schreibt in faultstring nur »Fault occured«,
+	die Begründung (z. B. LOGIN_8) steht in den Details."""
+	detail = getattr(exc, "detail", None)
+	if detail is not None:
+		werte = {e.tag.rsplit("}", 1)[-1]: (e.text or "").strip() for e in detail.iter() if isinstance(e.tag, str)}
+		text = " ".join(filter(None, (werte.get("errorCode"), werte.get("errorMessage"))))
+		if text:
+			return text
+	return getattr(exc, "message", None) or str(exc)
 
 
 def _parse_store_orders(res) -> dict:
